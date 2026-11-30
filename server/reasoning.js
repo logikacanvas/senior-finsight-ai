@@ -1,5 +1,6 @@
 "use strict";
 const { documents } = require("./documents");
+const { isOffTopicQuestion,roomRentCalculation } = require("./safety");
 const stopwords = new Set("a an the this that my your their i me we our is are was were would could can does do did it of in on for to with what when where how why am any all about there covered policy document please you have has will from at so explain tell".split(" "));
 const synonyms = {
   room: ["room", "rent", "accommodation", "ward"],
@@ -68,11 +69,14 @@ function unknownProcedureAnswer(question) {
 function explain(document, question, previous={}) {
   const q=String(question||"").trim();
   if(!q) return {text:"What would you like to understand?", citations:[], phase:"question"};
+  if(isOffTopicQuestion(q)) return {text:`I can help explain this sample ${document.category}, but not unrelated topics such as weather or today's time. Please ask about the document's conditions.`,citations:[],phase:'out-of-scope'};
   if(/^(finish|done|end|goodbye|i'm finished|im finished)\b/i.test(q)) return {text:"We can finish here. Please remember that this is a fictional example, not advice about your own documents.",citations:[],phase:"done"};
   // A specific treatment question must not receive a misleading answer from
   // generic hospitalisation, claims or room-rent provisions.
   if (unsupportedProcedureQuery(document,q))
     return {text:unknownProcedureAnswer(q),citations:[],phase:'unknown'};
+  const calculation = roomRentCalculation(document,q);
+  if(calculation) return calculation;
   let selected=relevantClauses(document,q,2);
   if(isMisconception(q,document.id)){
     const priority = document.id==='health'?'HI-02':document.id==='motor'?'MI-02':'IN-01';

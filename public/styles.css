@@ -61,3 +61,9 @@ footer{text-align:center;color:#617d78;font-size:.8rem}
 .recap li{line-height:1.5;margin:0 0 13px}
 .recap-source{display:block;margin:5px 0 0;color:#536e6b;font-size:.78rem}
 .recap p{margin:10px 0}
+
+/* V7: one preselected document, without distracting inactive choices. */
+.selected-document{border:2px solid #168576;background:#e5f6ee;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:7px}
+.selected-document strong{color:#12594e;font-size:1.08rem}
+.selected-document span{color:#476b64;font-size:.9rem}
+.demo-note{font-size:.83rem;color:#526b66;margin:12px 0 0}

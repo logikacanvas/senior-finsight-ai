@@ -30,3 +30,13 @@ test('recap returns unconfirmed procedure question',async()=>{
  assert.match(x.spoken,/knee replacement surgery/i);
  assert.equal(x.unanswered,1);
 });
+
+test('room rent numerical comparison returns audited figures with correct citation',async()=>{
+ const r=await fetch(address+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({documentId:'health',question:'Room rent is 7000 rupees per day. How much more than the limit?'})});
+ const x=await r.json();assert.equal(r.status,200);assert.equal(x.mode,'verified-calculation');
+ assert.match(x.text,/₹2,000/);assert.ok(x.refs.some(v=>v.id==='HI-02'));
+});
+test('unrelated weather never becomes policy clause evidence',async()=>{
+ const r=await fetch(address+'/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({documentId:'health',question:'What is the weather today in Chennai?'})});
+ const x=await r.json();assert.equal(x.phase,'out-of-scope');assert.deepEqual(x.refs,[]);
+});

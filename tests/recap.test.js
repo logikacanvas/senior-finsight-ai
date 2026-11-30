@@ -45,3 +45,24 @@ test('unanswered procedure appears in recap without invented coverage',()=>{
   assert.match(r.spoken,/could not confirm/i);
   assert.doesNotMatch(r.spoken,/knee replacement surgery is covered/i);
 });
+
+test('unrelated weather and date questions stay out of recap and insurer referrals',()=>{
+ const r=createRecap(documents.health,[
+   {question:'What is my room rent limit?',refs:['HI-02']},
+   {question:'What is the weather today in Chennai?',refs:[],phase:'out-of-scope'},
+   {question:'What time is it now?',refs:[]}
+ ]);
+ assert.equal(r.unanswered,0);
+ assert.doesNotMatch(r.spoken,/weather|time now|check with your insurer/i);
+ assert.match(r.spoken,/₹5,000/);
+});
+
+test('spoken recap retains exact numerical difference when that was discussed',()=>{
+ const r=createRecap(documents.health,[{refs:['HI-02'],phase:'calculation',question:'My room rent is 7000 rupees per day'}]);
+ assert.match(r.spoken,/₹7,000/);assert.match(r.spoken,/₹5,000/);assert.match(r.spoken,/₹2,000/);
+ assert.doesNotMatch(r.spoken,/₹3,000/);
+});
+test('off-topic date and time is not referred to an insurer',()=>{
+ const r=createRecap(documents.health,[{refs:[],question:'What is the date and time today?',phase:'out-of-scope'},{refs:['HI-02'],question:'Room rent limit?'}]);
+ assert.equal(r.unanswered,0);assert.doesNotMatch(r.spoken,/date and time/);
+});

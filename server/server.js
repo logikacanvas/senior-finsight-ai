@@ -23,7 +23,8 @@ const server=http.createServer(async (req,res)=>{
       if(!Array.isArray(data.discussion) || data.discussion.length>20)return json(res,400,{error:"Invalid conversation history."});
       const safe=data.discussion.map(item=>({
         refs:Array.isArray(item?.refs)?item.refs.slice(0,5).filter(x=>typeof x==="string" && x.length<=12):[],
-        question:typeof item?.question==='string' ? item.question.slice(0,200) : ''
+        question:typeof item?.question==='string' ? item.question.slice(0,200) : '',
+        phase:typeof item?.phase==='string'?item.phase.slice(0,30):''
       }));
       return json(res,200,createRecap(doc,safe));
     }
@@ -34,13 +35,33 @@ const server=http.createServer(async (req,res)=>{
       const question=String(data.question||"").trim();
       if(!question || question.length>2000)return json(res,400,{error:"Please provide a shorter, nonempty question."});
       const history=safeHistory(data.history);
-      const evidence=relevantClauses(doc,question,3);
+      let evidence=relevantClauses(doc,question,3);
+      // Conversational follow-ups need the previously verified clause, not a fresh
+      // keyword-only match. Never add previous evidence to unrelated questions.
+      if (/\b(simpler|explain that|what does that mean|say that again|in plain english)\b/i.test(question) && history.lastCitations.length) {
+        evidence=history.lastCitations.map(id=>doc.clauses.find(c=>c.id===id)).filter(Boolean).slice(0,3);
+      }
       let answer=explain(doc,question,history);let aiError="";
       // Never send a named-treatment query to the LLM when the sample lacks
       // procedure-specific evidence. Generic clauses are not coverage proof.
-      if(configured() && evidence.length && answer.phase !== 'unknown'){
-        try{answer=await aiExplanation(doc,question,evidence,history);}catch(e){aiError="AI is temporarily unavailable. Showing a limited, document-guided explanation instead.";}
-      }
+      if(configured() && evidence.length && !['unknown','out-of-scope'].includes(answer.phase)){
+        try {
+          const generated=await aiExplanation(doc,question,evidence,history,{verifiedCalculation:answer.calculation});
+          if (answer.phase === 'calculation') {
+            // Numerical facts are checked against the original sample clause.
+            // Use the AI phrasing ONLY when it includes the verified amounts.
+            const check=answer.calculation;
+            const mentioned = [...String(generated.text).matchAll(/\d[\d,]*/g)].map(x=>Number(x[0].replace(/,/g,'')));
+            const allowed = new Set([check.charge,check.cap,check.excess]);
+            const required = check.excess ? [check.charge,check.cap,check.excess] : [check.charge,check.cap];
+            const valid = generated.citations.includes('HI-02') && mentioned.every(n=>allowed.has(n)) && required.every(n=>mentioned.includes(n)) && !/all (?:hospital )?(?:bills|charges|expenses) (?:are|will be) covered/i.test(generated.text) && (!check.excess || /not covered|not payable|not reimbursed|outside (?:the|room)|you must pay|you would pay/i.test(generated.text));
+            answer = valid ? {...generated,phase:'calculation'} : {...answer,mode:'verified-calculation'};
+          } else answer=generated;
+        } catch(e) {
+          aiError="AI is temporarily unavailable. Showing a limited, document-guided explanation instead.";
+          if(answer.phase==='calculation') answer.mode='verified-calculation';
+        }
+      } else if(answer.phase==='calculation') answer.mode='verified-calculation';
       const refs=answer.citations.map(id=>doc.clauses.find(c=>c.id===id)).filter(Boolean);
       return json(res,200,{...answer,mode:answer.mode||"guided-sample",document:doc.title,refs,notice:aiError});
     }

@@ -1,5 +1,5 @@
 "use strict";
-// Senior FinSight AI V4: single-button voice interaction.
+// Senior FinSight AI V7: health-insurance-focused, one-button conversation.
 // One tap starts speech; another stops capture and submits immediately.
 // Speech recognition may stop on its own. In that case, retain all captured words
 // and allow the user to continue. Never silently submit a truncated question.
@@ -17,7 +17,7 @@ const documents = {
   motor: 'Motor insurance',
   investment: 'Investment disclosure'
 };
-let selected = null;
+let selected = 'health';
 let lastAnswer = '';
 let lastCitations = [];
 let discussion = [];
@@ -34,6 +34,8 @@ let finalText = '';
 let interimText = '';
 let sessionFinished = false;
 let speakingSerial = 0;
+let welcomePlayed = false;
+let welcoming = false;
 
 function tidy(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
 function combineText(...parts) { return tidy(parts.filter(Boolean).join(' ')); }
@@ -59,8 +61,8 @@ function renderControls() {
     primary.disabled = false;
     return;
   }
-  if (processing) {
-    primary.textContent = 'Checking your document…';
+  if (processing || welcoming) {
+    primary.textContent = welcoming ? 'Welcoming you…' : 'Checking your document…';
     primary.disabled = true;
   } else if (listening || starting) {
     primary.textContent = '■ Stop & Ask';
@@ -87,9 +89,10 @@ function cancelAudio() {
   speakingSerial++;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
-function speak(text) {
+function speak(text, onDone = null) {
   if (!('speechSynthesis' in window)) {
     setStatus('You can read the response on screen.');
+    if (onDone) onDone();
     return;
   }
   if (listening || starting) stopListening(false);
@@ -98,14 +101,31 @@ function speak(text) {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-IN';
   utterance.rate = 0.87;
+  let finished = false;
+  let watchdog = null;
+  const finishSpeaking = () => {
+    if (finished || serial !== speakingSerial) return;
+    finished = true;
+    if (watchdog) clearTimeout(watchdog);
+    if (onDone) onDone();
+  };
   utterance.onstart = () => { if (serial === speakingSerial) setStatus('Speaking'); };
-  utterance.onend = () => { if (serial === speakingSerial) setStatus('Ready for your next question'); };
-  utterance.onerror = () => { if (serial === speakingSerial) setStatus('Please read the explanation on screen'); };
+  utterance.onend = () => { if (serial === speakingSerial) { setStatus('Ready for your next question'); finishSpeaking(); } };
+  utterance.onerror = () => { if (serial === speakingSerial) { setStatus('Please read the explanation on screen'); finishSpeaking(); } };
+  // Some mobile browsers fail to raise onend. Avoid trapping the user on Welcoming.
+  if (onDone) watchdog = setTimeout(() => {
+    if (!finished && serial === speakingSerial) {
+      window.speechSynthesis.cancel();
+      setStatus('Ready to listen');
+      finishSpeaking();
+    }
+  }, 16000);
   lastSpeech = text;
-  window.speechSynthesis.speak(utterance);
+  try { window.speechSynthesis.speak(utterance); }
+  catch { setStatus('Audio unavailable. Continue by speaking or typing.'); finishSpeaking(); }
 }
 
-async function selectDocument(id) {
+async function selectDocument(id, {announce = false} = {}) {
   if (listening || starting) stopListening(false);
   cancelAudio();
   selected = id;
@@ -119,11 +139,8 @@ async function selectDocument(id) {
   responseMode.textContent = '';
   recap.textContent = '';
   answer.textContent = 'Opening your fictional sample policy…';
-  document.querySelectorAll('.choice').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.document === id));
-  });
   selection.textContent = 'Selected: ' + documents[id];
-  el('voice-help').textContent = 'Tap Speak, ask your question, then tap Stop & Ask. Your words appear as you talk.';
+  el('voice-help').textContent = 'Tap Speak to hear a short welcome. The microphone will open when it finishes.';
   setStatus('Loading document');
   renderControls();
   try {
@@ -133,16 +150,14 @@ async function selectDocument(id) {
     const doc = all.find(item => item.id === id);
     if (!doc) throw Error('Document unavailable');
     answer.textContent = 'Your ' + doc.title + ' sample is ready. What would you like to understand?';
-    responseMode.textContent = 'Fictional clauses: ' + doc.clauses.map(c => c.id + ': ' + c.heading).join(' · ');
-    speak('Your ' + documents[id] + ' sample is ready. What would you like to know?');
+    responseMode.textContent = 'Answers will show supporting clauses from this fictional sample.';
+    setStatus('Ready to speak');
+    if (announce) speak('Your ' + documents[id] + ' sample is ready. What would you like to know?');
   } catch {
     answer.textContent = 'The sample could not be loaded. Please check the application server.';
     setStatus('Unable to load sample');
   }
 }
-document.querySelectorAll('.choice').forEach(button => {
-  button.addEventListener('click', () => selectDocument(button.dataset.document));
-});
 
 async function submitQuestion() {
   if (processing || sessionFinished) return;
@@ -185,6 +200,8 @@ async function submitQuestion() {
     answer.textContent = result.text;
     responseMode.textContent = result.mode === 'ai'
       ? 'AI-assisted explanation · Please check the supporting clause'
+      : result.mode === 'verified-calculation'
+      ? 'Verified sample-policy calculation · Check the supporting clause'
       : 'Guided sample explanation · Limited scripted reasoning';
     if (result.notice) responseMode.textContent += ' · ' + result.notice;
     if (Array.isArray(result.refs)) result.refs.forEach(clause => {
@@ -296,7 +313,7 @@ if (Recognition) {
 }
 
 function startListening() {
-  if (!recognition || !selected || listening || starting || processing || sessionFinished) return;
+  if (!recognition || !selected || listening || starting || processing || welcoming || sessionFinished) return;
   cancelAudio();
   speechError = '';
   submittingAfterStop = false;
@@ -330,10 +347,20 @@ function stopListening(shouldSubmit) {
 }
 primary.addEventListener('click', () => {
   if (sessionFinished) { resetSession(); return; }
-  if (processing) return;
+  if (processing || welcoming) return;
   if (listening || starting) { stopListening(true); return; }
   if (unexpectedEnd) { startListening(); return; }
   if (question.value.trim()) { submitQuestion(); return; }
+  if (!welcomePlayed) {
+    welcomePlayed = true;
+    welcoming = true;
+    setStatus('Welcome to Senior FinSight AI');
+    renderControls();
+    const done = () => { welcoming = false; renderControls(); startListening(); };
+    // On the first tap, let the greeting finish BEFORE microphone activation.
+    speak('Hello! Welcome to Senior FinSight AI. Let us discuss the sample health insurance policy. I am ready to listen.', done);
+    return;
+  }
   startListening();
 });
 
@@ -396,7 +423,9 @@ finish.addEventListener('click', finishAndRecap);
 
 function resetSession() {
   cancelAudio();
-  selected = null;
+  selected = 'health';
+  welcomePlayed = false;
+  welcoming = false;
   sessionFinished = false;
   lastAnswer = '';
   lastCitations = [];
@@ -405,15 +434,14 @@ function resetSession() {
   question.value = '';
   question.readOnly = false;
   recap.textContent = '';
-  answer.textContent = 'Choose a fictional sample policy and ask your question aloud.';
+  answer.textContent = 'Welcome back! Your fictional health insurance sample is ready. Tap Speak to begin.';
   responseMode.textContent = '';
   sourcePanel.replaceChildren();
-  selection.textContent = 'Choose a document to begin.';
+  selection.textContent = 'Health insurance sample';
   finish.hidden = false;
   finish.disabled = true;
   unexpectedEnd = false;
-  document.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-pressed','false'));
-  el('voice-help').textContent = 'Select a sample document, then tap Speak.';
+  el('voice-help').textContent = 'Tap Speak. After the welcome, the microphone will open for your question.';
   setStatus('Ready for a new conversation');
   renderControls();
 }
@@ -427,4 +455,5 @@ async function checkMode() {
   } catch { modeLabel.textContent = 'Explanation service unavailable'; }
 }
 checkMode();
+selectDocument('health', {announce: false});
 renderControls();

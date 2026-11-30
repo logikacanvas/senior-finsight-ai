@@ -2,6 +2,7 @@
 // Source-limited, deterministic recap: no fabricated takeaways or unsupported claims.
 // The spoken recap intentionally omits technical clause identifiers. The on-screen
 // version retains traceable references for users who want to check the documents.
+const {isOffTopicQuestion,roomRentCalculation} = require('./safety');
 const SIMPLE_FACTS = Object.freeze({
   "HI-01": "Hospital expenses are subject to the policy's limits, waiting periods, deductibles and exclusions. Not every bill is automatically covered.",
   "HI-02": "This sample covers room rent up to ₹5,000 per day. Room rent above that amount is not covered as room rent.",
@@ -25,6 +26,7 @@ function createRecap(document, discussion) {
   let unanswered = 0;
   const unansweredQuestions = [];
   for (const entry of discussion.slice(0,20)) {
+    if (entry?.phase === 'out-of-scope' || isOffTopicQuestion(entry?.question)) continue;
     const ids = Array.isArray(entry?.refs) ? entry.refs : [];
     const supportedIds = ids.filter(id => clauseById.has(id));
     if (!supportedIds.length) {
@@ -34,10 +36,18 @@ function createRecap(document, discussion) {
         unansweredQuestions.push(question);
     }
     for (const id of supportedIds) {
-      if (seen.has(id)) continue;
+      // Recap a verified example difference, not merely the static policy limit.
+      const calculation = id === 'HI-02' ? roomRentCalculation(document,entry?.question) : null;
+      if (seen.has(id)) {
+        if (calculation) {
+          const existing=items.find(item=>item.clauseId===id);
+          if(existing) existing.text=calculation.text;
+        }
+        continue;
+      }
       seen.add(id);
       const clause = clauseById.get(id);
-      items.push({clauseId:id,heading:clause.heading,text:SIMPLE_FACTS[id] || clause.text});
+      items.push({clauseId:id,heading:clause.heading,text:calculation?.text || SIMPLE_FACTS[id] || clause.text});
     }
   }
   // The recap is short enough for an older adult to follow aloud.

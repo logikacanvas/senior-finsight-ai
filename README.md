@@ -1,6 +1,6 @@
 # Senior FinSight AI
 
-**Understand before you agree.** Mobile-first, voice-first prototype for fictional health, motor and investment documents.
+**Understand before you agree.** Mobile-first, voice-first prototype, now focused on one fictional **health-insurance** policy for the Round 2 demonstration.
 
 ## Run with Docker (no keys required)
 
@@ -8,7 +8,7 @@
 docker compose up --build
 ```
 
-Open http://localhost:8080. Docker Compose binds port 8080 to localhost only. Three fictional documents are included. The application works in a transparent **Guided Sample Mode** without any AI credentials. It does NOT pretend the deterministic explanations are LLM-generated.
+Open http://localhost:8080. Docker Compose binds port 8080 to localhost only. The Round 2 interface preselects the fictional health insurance sample. The two other example documents remain in the backend for future development. The application works in a transparent **Guided Sample Mode** without any AI credentials. It does NOT pretend the deterministic explanations are LLM-generated.
 
 ## Optional real LLM mode
 
@@ -36,7 +36,7 @@ node --test tests/*.test.js
 
 ## Review the example
 
-1. Choose **Health insurance**.
+1. Open the app. Health insurance is already selected. The first **Speak** tap plays a brief welcome, then opens the microphone when speech playback finishes.
 2. Speak: "Does every hospital bill get covered?"
 3. Review cited clause HI-02 (INR 5,000/day).
 4. Tap Speak, ask: "So every hospital expense is covered?", then tap Stop & Ask.
@@ -56,3 +56,23 @@ Finish & Recap now creates a brief human-language recap of the **specific source
 ## V6: coverage uncertainty and honest unanswered questions
 
 A generic hospitalisation clause does not establish whether a named surgery is covered. Questions about knee replacement, cataract surgery and other specific treatments receive an explicit *cannot confirm* answer, with no unrelated policy citations. This abstention is enforced even when optional LLM mode is configured. Finish & Recap now includes the actual unanswered question(s) alongside verified takeaways.
+
+## V7 . Focused Round 2 demo
+
+- The health-insurance sample is preselected. The motor and investment selection controls are hidden in this demonstration (their sample data remains available in the code).
+- The same large button handles the first spoken welcome, microphone capture, **Stop & Ask**, thinking, and subsequent questions. **Finish & Recap** remains the only routine secondary action. If speech synthesis is unavailable or stops responding, the app still permits microphone input.
+- For a documented ₹5,000/day room-rent cap, the application calculates a ₹2,000/day uncovered room-rent difference when given an example charge of ₹7,000/day. It distinguishes **within the stated limit** from **guaranteed claim payment** and does not infer coverage of other hospital expenses. Source-derived arithmetic is validated independently of LLM-generated prose.
+- Unrelated weather/time queries receive a polite scope reminder and are omitted from the insurance recap. Unknown surgical cover is still explicitly not confirmed.
+- An OpenAI-compatible LLM may provide a conversational explanation when configured; otherwise the keyless guided sample mode continues to work. AI responses and source-calculated figures are distinctly labelled.
+- This prototype does not verify real policies, determine eligibility, or predict claim approval.
+
+### Recommended demo script
+
+1. Tap **Speak** and hear the welcome. When listening begins, ask: “My room rent is seven thousand rupees a day. What is the extra amount?” Then tap **Stop & Ask**.
+2. Ask: “So all my hospital bills are covered?” and confirm the correction.
+3. Ask: “Will my policy cover knee replacement surgery?” and confirm the answer is not determined by the sample.
+4. Tap **Finish & Recap**. Verify it includes grounded points and the unanswered treatment question, but no unrelated weather questions.
+
+### Run and verify
+
+From the project folder: `docker compose up --build`. The app must show a main screen without an API key. To test the real hosted LLM locally, create an ignored `.env` file with `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY`. Never publish the real `.env` file. Run `node --test tests/*.test.js` for automated checks.
