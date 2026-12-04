@@ -13,3 +13,7 @@ coverage/
 .DS_Store
 Thumbs.db
 *.zip
+.dev.vars
+.dev.vars.*
+.wrangler/
+dist/

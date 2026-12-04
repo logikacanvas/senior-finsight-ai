@@ -1,6 +1,7 @@
 "use strict";
 const { documents } = require("./documents");
 const { isOffTopicQuestion,roomRentCalculation } = require("./safety");
+const { conversationalIntent, metaFollowupKind, replyForIntent } = require("./conversation");
 const stopwords = new Set("a an the this that my your their i me we our is are was were would could can does do did it of in on for to with what when where how why am any all about there covered policy document please you have has will from at so explain tell".split(" "));
 const synonyms = {
   room: ["room", "rent", "accommodation", "ward"],
@@ -69,6 +70,27 @@ function unknownProcedureAnswer(question) {
 function explain(document, question, previous={}) {
   const q=String(question||"").trim();
   if(!q) return {text:"What would you like to understand?", citations:[], phase:"question"};
+  const conversational=conversationalIntent(q);
+  if (conversational) return {...conversational,citations:[],mode:'conversation'};
+  // "Can you simplify your answer?" refers to prior evidence, not to a new
+  // missing policy clause. It must never enter the unresolved-question recap.
+  const followupKind = metaFollowupKind(q);
+  if (followupKind) {
+    const priorRefs = (previous.lastCitations || [])
+      .filter(id => document.clauses.some(c => c.id === id)).slice(0, 3);
+    if (!priorRefs.length) return {
+      text:'I can explain a policy condition in simpler words after we discuss it. What would you like to know?',
+      citations:[],phase:'help',mode:'conversation'
+    };
+    if (followupKind === 'repeat' && previous.lastAnswer) return {
+      text:String(previous.lastAnswer).slice(0,1500), citations:priorRefs,
+      phase:'repeated', mode:'guided-sample'
+    };
+    const { SIMPLE_FACTS } = require('./recap');
+    const facts = priorRefs.map(id => SIMPLE_FACTS[id] || document.clauses.find(c => c.id === id)?.text).filter(Boolean);
+    return {text:facts.join(' ')+' Would you like me to explain another part?',
+      citations:priorRefs,phase:'simplified',mode:'guided-sample'};
+  }
   if(isOffTopicQuestion(q)) return {text:`I can help explain this sample ${document.category}, but not unrelated topics such as weather or today's time. Please ask about the document's conditions.`,citations:[],phase:'out-of-scope'};
   if(/^(finish|done|end|goodbye|i'm finished|im finished)\b/i.test(q)) return {text:"We can finish here. Please remember that this is a fictional example, not advice about your own documents.",citations:[],phase:"done"};
   // A specific treatment question must not receive a misleading answer from

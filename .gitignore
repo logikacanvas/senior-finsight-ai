@@ -14,3 +14,9 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Cloudflare local settings / build
+.dev.vars
+.dev.vars.*
+.wrangler/
+dist/

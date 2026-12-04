@@ -3,6 +3,7 @@
 // The spoken recap intentionally omits technical clause identifiers. The on-screen
 // version retains traceable references for users who want to check the documents.
 const {isOffTopicQuestion,roomRentCalculation} = require('./safety');
+const {isNonPolicyPhase,conversationalIntent,metaFollowupKind} = require('./conversation');
 const SIMPLE_FACTS = Object.freeze({
   "HI-01": "Hospital expenses are subject to the policy's limits, waiting periods, deductibles and exclusions. Not every bill is automatically covered.",
   "HI-02": "This sample covers room rent up to ₹5,000 per day. Room rent above that amount is not covered as room rent.",
@@ -26,7 +27,9 @@ function createRecap(document, discussion) {
   let unanswered = 0;
   const unansweredQuestions = [];
   for (const entry of discussion.slice(0,20)) {
-    if (entry?.phase === 'out-of-scope' || isOffTopicQuestion(entry?.question)) continue;
+    if (isNonPolicyPhase(entry?.phase) || ['simplified', 'repeated'].includes(entry?.phase)
+        || conversationalIntent(entry?.question) || metaFollowupKind(entry?.question)
+        || isOffTopicQuestion(entry?.question)) continue;
     const ids = Array.isArray(entry?.refs) ? entry.refs : [];
     const supportedIds = ids.filter(id => clauseById.has(id));
     if (!supportedIds.length) {

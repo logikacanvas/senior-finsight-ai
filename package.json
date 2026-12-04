@@ -1,0 +1,16 @@
+{
+  "name": "senior-finsight-cloudflare-dev",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Separate Cloudflare Workers adapter for the Senior FinSight AI local bugfix build",
+  "scripts": {
+    "test": "node --test",
+    "dev:node": "node server/server.js",
+    "dev:worker": "wrangler dev --local",
+    "deploy:preview": "wrangler deploy",
+    "types": "wrangler types"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

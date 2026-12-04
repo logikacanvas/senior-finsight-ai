@@ -1,0 +1,7 @@
+# OPTIONAL: copy to .dev.vars for local Wrangler testing with your own private provider credentials.
+# Do not commit or share .dev.vars. Delete it if you no longer need it.
+# Without this file, Wrangler runs keyless Guided Sample Mode.
+AI_ENABLED=true
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+LLM_MODEL=YOUR_CONFIRMED_MODEL_ID
+LLM_API_KEY=YOUR_PRIVATE_KEY

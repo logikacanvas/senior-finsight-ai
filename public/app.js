@@ -189,6 +189,13 @@ async function submitQuestion() {
   answer.textContent = 'Looking at the relevant policy clauses…';
   sourcePanel.replaceChildren();
   renderControls();
+  // The model may take several seconds. Reassure the user that it is still working.
+  const slowNotice = setTimeout(() => {
+    if (processing) {
+      setStatus('Still checking your document');
+      answer.textContent = 'I am still checking the policy wording. Please bear with me.';
+    }
+  }, 6500);
   try {
     const r = await fetch('/api/chat', {
       method: 'POST',
@@ -198,7 +205,12 @@ async function submitQuestion() {
     const result = await r.json();
     if (!r.ok) throw Error(result.error || 'Could not answer the question');
     answer.textContent = result.text;
-    responseMode.textContent = result.mode === 'ai'
+    responseMode.textContent = ['courtesy','greeting','acknowledgement','closing','help','done'].includes(result.phase)
+      || ['conversation','intent-ai'].includes(result.mode)
+      ? 'Conversational reply · No policy lookup needed'
+      : result.phase === 'out-of-scope'
+      ? 'Outside this sample policy · Not included in the recap'
+      : result.mode === 'ai'
       ? 'AI-assisted explanation · Please check the supporting clause'
       : result.mode === 'verified-calculation'
       ? 'Verified sample-policy calculation · Check the supporting clause'
@@ -214,17 +226,32 @@ async function submitQuestion() {
       card.append(heading,passage);
       sourcePanel.append(card);
     });
-    lastAnswer = result.text;
-    lastCitations = result.citations || [];
-    discussion.push({question:text,response:result.text,refs:lastCitations,phase:result.phase});
+    // Courtesy, greetings, and out-of-scope turns should not replace the last
+    // sourced policy explanation or become recap entries.
+    const informational = !['courtesy','greeting','acknowledgement','closing','help','done','out-of-scope'].includes(result.phase);
+    if (informational) {
+      const cited = Array.isArray(result.citations) ? result.citations : [];
+      // Keep the last VERIFIED answer even if a later question is unsupported.
+      // This matters when the user then says "Could you explain that again?".
+      if (cited.length && !['unknown', 'repeated'].includes(result.phase)) {
+        lastAnswer = result.text;
+        lastCitations = cited;
+      }
+      discussion.push({question:text,response:result.text,refs:cited,phase:result.phase});
+    }
     if (discussion.length > 20) discussion.shift();
     question.value = '';
+    if (result.timing && result.timing.totalMs >= 0) {
+      // Diagnostics remain in the Network response; don't show technical timings to seniors.
+      console.debug('FinSight response timing (ms)', result.timing);
+    }
     setStatus('Explanation ready');
     speak(result.text);
   } catch (e) {
     answer.textContent = 'I could not process that question. Please try again.';
     setStatus('Unable to explain');
   } finally {
+    clearTimeout(slowNotice);
     processing = false;
     el('voice-help').textContent = 'Tap Speak for another question, or Finish & Recap when you are done.';
     renderControls();

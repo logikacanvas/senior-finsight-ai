@@ -1,3 +1,18 @@
+# Senior FinSight AI. Local Docker + Cloudflare Worker development build
+
+**This is NOT the hackathon-submitted GitHub repository.** It is a separate post-submission development copy. The existing Docker app remains available and the new Cloudflare Worker adapter shares its policy, Gemini and recap logic.
+
+- **Docker:** `docker compose up --build`, then <http://localhost:8080>.
+- **Workers locally:** `npm install`, `npx wrangler dev --local`, then <http://localhost:8787>.
+- **Automated tests:** `node --test tests/*.test.js tests/*.test.mjs`.
+- **Safe default:** Cloudflare Worker starts with no Gemini key and `AI_ENABLED=false`. Never commit `.env` or `.dev.vars`.
+- **Deployment guide:** see [`CLOUDFLARE_DEPLOYMENT.md`](CLOUDFLARE_DEPLOYMENT.md).
+- **Change log:** see [`CHANGES_AFTER_HACKATHON.md`](CHANGES_AFTER_HACKATHON.md).
+
+---
+
+## Original local bug-fix README (preserved below)
+
 # Senior FinSight AI
 
 **Understand before you agree.** Mobile-first, voice-first prototype, now focused on one fictional **health-insurance** policy for the Round 2 demonstration.
