@@ -13,6 +13,27 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     const method = request.method;
+    // Guard the costly AI route before parsing or calling Gemini. The built-in
+    // Cloudflare counters are approximate and local to a Cloudflare location.
+    // When AI is off, the existing guided sample remains available.
+    if (method === "POST" && url.pathname === "/api/chat" && env.AI_ENABLED === "true") {
+      const visitorLimiter = env.AI_VISITOR_LIMITER;
+      const totalLimiter = env.AI_GLOBAL_LIMITER;
+      if (typeof visitorLimiter?.limit !== "function" || typeof totalLimiter?.limit !== "function")
+        return json(503, {error:"AI assistance is not available yet. Please try again later."});
+      // Use Cloudflare's trusted client-IP header (never an arbitrary client header).
+      // Shared network addresses may cause some legitimate visitors to share a limit.
+      const visitor = request.headers.get("CF-Connecting-IP") || "local-preview";
+      try {
+        const perVisitor = await visitorLimiter.limit({key:visitor});
+        if (!perVisitor.success) return json(429, {error:"Too many AI questions from this connection. Please try again shortly."});
+        const overall = await totalLimiter.limit({key:"senior-finsight-ai"});
+        if (!overall.success) return json(429, {error:"AI assistance is busy. Please try again shortly."});
+      } catch {
+        // Fail closed: a broken rate limiter must never trigger unmetered AI calls.
+        return json(503, {error:"AI assistance is temporarily unavailable."});
+      }
+    }
     // Allow the browser on this application's own origin; don't enable cross-origin calls.
     const origin = request.headers.get("Origin");
     if (method === "POST" && origin && origin !== url.origin)
