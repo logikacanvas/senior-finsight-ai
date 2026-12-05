@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker.mjs';
 
 const base='https://senior-finsight-dev.example.workers.dev';
+const allowAllLimiter={limit:async()=>({success:true})};
 const env={AI_ENABLED:'false',ASSETS:{fetch:async request=>new Response('asset '+new URL(request.url).pathname,{status:200})}};
 async function get(route,environment=env){return worker.fetch(new Request(base+route),environment);}
 async function post(route,data,{origin=base,environment=env}={}){
@@ -71,7 +72,7 @@ test('Worker can use a configured AI provider when explicitly enabled',async()=>
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
-    const modelEnv={...env,AI_ENABLED:'true',LLM_BASE_URL:`http://127.0.0.1:${server.address().port}/v1`,LLM_MODEL:'mock',LLM_API_KEY:'fake-for-test'};
+    const modelEnv={...env,AI_VISITOR_LIMITER:allowAllLimiter,AI_GLOBAL_LIMITER:allowAllLimiter,AI_ENABLED:'true',LLM_BASE_URL:`http://127.0.0.1:${server.address().port}/v1`,LLM_MODEL:'mock',LLM_API_KEY:'fake-for-test'};
     const r=await post('/api/chat',{documentId:'health',question:'Explain the daily room rent limit in simple words'},{environment:modelEnv});
     const answer=await r.json();assert.equal(r.status,200);assert.equal(answer.mode,'ai');assert.deepEqual(answer.citations,['HI-02']);
     assert.equal(requests,1);
@@ -111,4 +112,28 @@ test('Worker natural spoken clarification uses source and does not create a miss
  const data=await recap.json();
  assert.equal(data.unanswered,0);
  assert.doesNotMatch(data.spoken,/easier manner/i);
+});
+
+
+test('AI enabled without both rate limit bindings fails closed',async()=>{
+  const r=await post('/api/chat',{documentId:'health',question:'Explain room rent'}, {environment:{...env,AI_ENABLED:'true',LLM_BASE_URL:'https://example.com/v1',LLM_MODEL:'sample'}});
+  assert.equal(r.status,503);
+});
+test('AI blocked by visitor throttle never calls upstream',async()=>{
+  let globalCalls=0;
+  const guarded={...env,AI_ENABLED:'true',AI_VISITOR_LIMITER:{limit:async()=>({success:false})},AI_GLOBAL_LIMITER:{limit:async()=>{globalCalls++;return {success:true};}}};
+  const r=await post('/api/chat',{documentId:'health',question:'Explain room rent'}, {environment:guarded});
+  assert.equal(r.status,429);assert.equal(globalCalls,0);
+});
+test('AI blocked by overall throttle yields polite 429',async()=>{
+  const guarded={...env,AI_ENABLED:'true',AI_VISITOR_LIMITER:allowAllLimiter,AI_GLOBAL_LIMITER:{limit:async()=>({success:false})}};
+  const r=await post('/api/chat',{documentId:'health',question:'Explain room rent'}, {environment:guarded});
+  assert.equal(r.status,429);assert.match((await r.json()).error,/busy/i);
+});
+test('Limiter errors fail closed, while keyless sample remains usable',async()=>{
+  const guarded={...env,AI_ENABLED:'true',AI_VISITOR_LIMITER:{limit:async()=>{throw Error('unavailable')}},AI_GLOBAL_LIMITER:allowAllLimiter};
+  const blocked=await post('/api/chat',{documentId:'health',question:'Explain room rent'}, {environment:guarded});
+  assert.equal(blocked.status,503);
+  const safe=await post('/api/chat',{documentId:'health',question:'Explain room rent'});
+  assert.equal(safe.status,200);
 });
