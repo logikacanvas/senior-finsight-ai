@@ -203,7 +203,15 @@ async function submitQuestion() {
       body: JSON.stringify({documentId:selected, question:text, history:{lastAnswer,lastCitations}})
     });
     const result = await r.json();
-    if (!r.ok) throw Error(result.error || 'Could not answer the question');
+    if (!r.ok) {
+      if (r.status === 429 || r.status === 503) {
+        answer.textContent = result.error || 'AI assistance is temporarily unavailable. Please try again later.';
+        responseMode.textContent = 'AI assistance is temporarily limited';
+        setStatus('AI usage limit reached');
+        return;
+      }
+      throw Error(result.error || 'Could not answer the question');
+    }
     answer.textContent = result.text;
     responseMode.textContent = ['courtesy','greeting','acknowledgement','closing','help','done'].includes(result.phase)
       || ['conversation','intent-ai'].includes(result.mode)
