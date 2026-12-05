@@ -38,3 +38,8 @@ This beta uses the trusted `CF-Connecting-IP` network address for anonymous thro
 ## Excluded
 
 No PDF upload support, new external data storage, Gemini key, Cloudflare secret, production domain change, or change to the current public application is included in this commit.
+## Cloudflare-hosted integration test (development Worker)
+
+On 2026-12-05, the Cloudflare Workers Builds production branch for the **independent** `senior-finsight-dev` Worker was changed to `develop` for hosted testing. The LOGIKA Canvas Pages site and this repository's `main` branch are intentionally not part of this test.
+
+This documentation-only commit triggers a new build from `develop` so Cloudflare can run all automated tests and deploy the rate-limited Worker. Keep `AI_ENABLED="false"` until successful deployment and Gemini secret / access controls have been checked. Verify the new commit under the Worker's Deployments tab. After testing, restore the production branch to `main` when choosing the formal release workflow.
