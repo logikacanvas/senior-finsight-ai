@@ -84,3 +84,16 @@ Do not enable arbitrary document upload in this build. Start with **fictional di
 ## Current verification boundary
 
 The Worker handler and API contract are covered by tests runnable directly under Node. The official Wrangler/workerd runtime **was not available in the build environment**, so an actual `npx wrangler dev` run, deploy and real-device mic test must be completed on your Windows computer before we call the Cloudflare migration verified.
+
+## Release management update (2026-12-05)
+
+The earlier sections document the initial development migration and should be read as historical setup instructions. The verified current arrangement is:
+
+- The tested V1 code was promoted from `develop` to the official GitHub `main` branch.
+- The previous `main` state is retained in `archive/build-for-bharat-submission-2026` for rollback/reference.
+- Cloudflare Worker: `senior-finsight-dev`, URL: https://senior-finsight-dev.logikacanvas.workers.dev . The independent LOGIKA Canvas Pages site is not part of this deployment.
+- Wrangler configuration: `wrangler.jsonc` with `AI_ENABLED="false"`. Gemini remains disabled for public deployment pending access controls, rate limiting, key rotation, monitoring and provider quota verification.
+- Cloudflare Workers Builds Git integration is connected to `logikacanvas/senior-finsight-ai` on production branch `main`.
+- Build command: `npm ci && npm test`. Deploy command: `npx wrangler deploy --config wrangler.jsonc`. Repository root: `/`.
+- This documentation change is the first test commit for the GitHub-to-Cloudflare automated release workflow. Verify the build and deployment status in Cloudflare; a successful GitHub commit alone does not prove automated deployment succeeded.
+- The planned 8–10-page document-upload feature is not yet implemented. Use fictional/test documents only until isolation, data retention/deletion, security and resource limits are tested.
