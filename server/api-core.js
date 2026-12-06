@@ -2,6 +2,7 @@
 // Shared policy API implementation. Called by BOTH Node/Docker and the Cloudflare Worker.
 // Never accepts client-supplied evidence or a client-supplied AI configuration.
 const { documents, relevantClauses, explain } = require("./reasoning");
+const { handleDocumentChat } = require("./document-chat");
 const { configured, aiExplanation, classifyConversationalIntent } = require("./llm");
 const { createRecap } = require("./recap");
 const { isNonPolicyPhase, hasQuestionOrRequest, replyForIntent, metaFollowupKind } = require("./conversation");
@@ -26,6 +27,7 @@ function providerConfig(env) {
 async function handleApi(method, pathname, input, env = {}, options = {}) {
   const config = providerConfig(env);
   const allowAI = options.allowAI !== false;
+  if (pathname === "/api/document-chat" && method === "POST") return handleDocumentChat(input,config,allowAI);
   if (pathname === "/api/status" && method === "GET") {
     const hasAI = allowAI && configured(config);
     return result(200, {
