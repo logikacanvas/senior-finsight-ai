@@ -55,6 +55,7 @@ function renderControls() {
   primary.classList.toggle('is-busy', processing);
   primary.setAttribute('aria-pressed', String(listening || starting));
   sendCaptured.hidden = !(unexpectedEnd && question.value.trim() && !processing && !sessionFinished);
+  finish.hidden = !discussion.length || sessionFinished;
   finish.disabled = !discussion.length || processing || listening || starting;
   if (sessionFinished) {
     primary.textContent = '🎙 Start a new conversation';
@@ -197,10 +198,11 @@ async function submitQuestion() {
     }
   }, 6500);
   try {
-    const r = await fetch('/api/chat', {
+    const uploadMode=Boolean(window.FinSightUpload?.active());
+    const r = await fetch(uploadMode?'/api/document-chat':'/api/chat', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({documentId:selected, question:text, history:{lastAnswer,lastCitations}})
+      body: JSON.stringify(uploadMode ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations)} : {documentId:selected, question:text, history:{lastAnswer,lastCitations}})
     });
     const result = await r.json();
     if (!r.ok) {
@@ -218,7 +220,7 @@ async function submitQuestion() {
       ? 'Conversational reply · No policy lookup needed'
       : result.phase === 'out-of-scope'
       ? 'Outside this sample policy · Not included in the recap'
-      : result.mode === 'ai'
+      : uploadMode ? 'Explanation from your PDF · Verify the cited pages' : result.mode === 'ai'
       ? 'AI-assisted explanation · Please check the supporting clause'
       : result.mode === 'verified-calculation'
       ? 'Verified sample-policy calculation · Check the supporting clause'
@@ -231,7 +233,15 @@ async function submitQuestion() {
       heading.textContent = clause.id + ' · ' + clause.heading;
       const passage = document.createElement('p');
       passage.textContent = clause.text;
-      card.append(heading,passage);
+      card.append(heading);
+      if(uploadMode&&clause.page){
+        const details=document.createElement('details');
+        const summary=document.createElement('summary');summary.textContent='Read supporting passage';
+        details.append(summary,passage);card.append(details);
+        const link=document.createElement('a');link.href=window.FinSightUpload.pageUrl(clause.page);
+        link.target='_blank';link.rel='noopener noreferrer';link.textContent='View page '+clause.page+' in PDF';
+        card.append(link);
+      }else card.append(passage);
       sourcePanel.append(card);
     });
     // Courtesy, greetings, and out-of-scope turns should not replace the last
@@ -393,7 +403,7 @@ primary.addEventListener('click', () => {
     renderControls();
     const done = () => { welcoming = false; renderControls(); startListening(); };
     // On the first tap, let the greeting finish BEFORE microphone activation.
-    speak('Hello! Welcome to Senior FinSight AI. Let us discuss the sample health insurance policy. I am ready to listen.', done);
+    speak(window.FinSightUpload?.active()?'Hello. Ask me about your PDF. I am ready to listen.':'Hello! Welcome to Senior FinSight AI. Let us discuss the sample health insurance policy. I am ready to listen.',done);
     return;
   }
   startListening();
@@ -407,13 +417,19 @@ async function finishAndRecap() {
   recap.textContent = 'Preparing a simple recap of what we actually discussed…';
   renderControls();
   try {
-    const r = await fetch('/api/recap', {
+    const uploadMode=Boolean(window.FinSightUpload?.active());
+    const r = uploadMode ? null : await fetch('/api/recap', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({documentId:selected, discussion})
     });
-    const result = await r.json();
-    if (!r.ok || !Array.isArray(result.highlights)) throw Error('Recap could not be prepared');
+    const result = uploadMode ? {
+      highlights:discussion.filter(x=>x.refs.length).slice(0,5).map(x=>({text:x.response.slice(0,260),heading:'Uploaded PDF',clauseId:x.refs.join(', ')})),
+      intro:'We did not confirm any policy details.',
+      spoken:'Here is a recap of what we discussed. Please verify the original pages.',
+      caution:'AI explanations may omit exclusions or conditions. Check the original PDF.'
+    } : await r.json();
+    if ((r&&!r.ok) || !Array.isArray(result.highlights)) throw Error('Recap could not be prepared');
     recap.replaceChildren();
     const title = document.createElement('h3');
     title.textContent = 'What we discussed';
@@ -458,7 +474,7 @@ finish.addEventListener('click', finishAndRecap);
 
 function resetSession() {
   cancelAudio();
-  selected = 'health';
+  selected = window.FinSightUpload?.active()?'uploaded':'health';
   welcomePlayed = false;
   welcoming = false;
   sessionFinished = false;
@@ -472,7 +488,7 @@ function resetSession() {
   answer.textContent = 'Welcome back! Your fictional health insurance sample is ready. Tap Speak to begin.';
   responseMode.textContent = '';
   sourcePanel.replaceChildren();
-  selection.textContent = 'Health insurance sample';
+  selection.textContent = selected==='uploaded'?'Your uploaded PDF':'Health insurance sample';
   finish.hidden = false;
   finish.disabled = true;
   unexpectedEnd = false;
@@ -490,5 +506,14 @@ async function checkMode() {
   } catch { modeLabel.textContent = 'Explanation service unavailable'; }
 }
 checkMode();
+el('sample-link').addEventListener('click',()=>{window.FinSightUpload?.reset(false);selectDocument('health',{announce:false});});
+window.addEventListener('finsight-document-change',event=>{
+  if(event.detail.active){
+    cancelAudio();selected='uploaded';welcomePlayed=false;sessionFinished=false;lastAnswer='';lastCitations=[];discussion=[];
+    question.value='';question.readOnly=false;recap.textContent='';sourcePanel.replaceChildren();responseMode.textContent='';
+    answer.textContent='Your document is ready. What would you like to understand?';selection.textContent=event.detail.name;
+    finish.hidden=true;setStatus('PDF ready');renderControls();
+  }else selectDocument('health',{announce:false});
+});
 selectDocument('health', {announce: false});
 renderControls();

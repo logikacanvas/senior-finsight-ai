@@ -6,27 +6,37 @@
   <meta name="theme-color" content="#124d46">
   <title>Senior FinSight AI</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="pdf-upload.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
 <main class="app">
   <header class="brand"><div class="mark" aria-hidden="true">SF</div><div><small>VOICE-FIRST FINANCIAL UNDERSTANDING</small><h1>Senior FinSight AI</h1><p>Understand before you agree.</p></div></header>
   <section class="welcome">
-    <div id="status" role="status" aria-live="polite">App ready</div>
-    <h2>Let's understand your document.</h2>
-    <p>Explore a fictional health insurance policy. Tap Speak to hear a welcome and ask your question at your own pace.</p>
-    <p class="mode-label" id="mode-label">Checking explanation mode...</p>
+    <div id="status" role="status" aria-live="polite">Ready</div>
+    <h2>Let's understand your document</h2>
+    <p>Choose a PDF and ask questions in simple language. Or <button id="sample-link" class="inline-action" type="button">try our sample policy</button>.</p>
+    <p id="mode-label" class="mode-label">Checking AI availability…</p>
   </section>
   <section class="demo-document" aria-labelledby="documents-title">
-    <h2 id="documents-title">Your sample document</h2>
-    <div class="selected-document"><strong>Health insurance</strong><span>Example policy · Room-rent limits, waiting periods and exclusions</span></div>
-    <p class="demo-note">This Round 2 demo focuses on health insurance. Motor insurance and investment disclosures are planned for later releases.</p>
+    <h2 id="documents-title"><span class="step-number">1</span> Upload your PDF</h2>
+    <div id="upload-drop" class="upload-drop">
+      <p><strong>Drag and drop your PDF here</strong></p>
+      <label class="choose-file" for="pdf-file">Choose PDF file</label>
+      <input id="pdf-file" type="file" accept=".pdf,application/pdf">
+    </div>
+    <div id="uploaded-file" class="selected-document" hidden>
+      <div class="file-info"><strong id="file-name"></strong><span id="file-pages"></span></div>
+      <button type="button" id="change-file" class="text-action">Change PDF</button>
+    </div>
+    <p id="upload-status" role="status">PDF only · Maximum 2 MB</p>
+    <details class="privacy-note"><summary>How is my document used?</summary><p>The PDF is read on your device. Only selected text passages are sent to the AI provider to answer questions. We do not save the PDF or conversation to an application database, but the provider processes submitted passages under its terms.</p></details>
   </section>
   <section class="conversation" aria-labelledby="conversation-title">
-    <h2 id="conversation-title">Let's talk</h2>
-    <p id="selection" class="selected-label">Health insurance sample</p>
+    <h2 id="conversation-title"><span class="step-number">2</span> Ask your question</h2>
+    <p id="selection" class="selected-label">Choose a PDF above, or use our sample.</p>
     <label for="question">Your question</label>
-    <textarea id="question" rows="3" placeholder="Your words will appear here as you speak..." aria-describedby="voice-help"></textarea>
+    <textarea id="question" rows="3" placeholder="Ask about limits, waiting periods and exclusions..." aria-describedby="voice-help"></textarea>
     <div class="voice-indicator" id="voice-indicator" hidden role="status" aria-live="polite">
       <span class="mic-dot" aria-hidden="true"></span>
       <strong id="voice-label">Microphone on · Listening</strong>
@@ -38,10 +48,10 @@
     <div class="answer" id="answer" aria-live="polite">Welcome! Your fictional health insurance sample is ready. Tap Speak to begin.</div>
     <div id="response-mode" class="response-mode" aria-live="polite"></div>
     <div id="source-panel" class="source-panel" aria-label="Supporting document clauses"></div>
-    <button id="finish" class="finish" disabled>Finish &amp; Recap</button>
+    <button id="finish" class="finish" hidden disabled>Finish &amp; Recap</button>
     <div id="recap" class="recap" aria-live="polite"></div>
   </section>
-  <footer>Fictional health insurance sample only. Responses may be AI-assisted or limited guided explanations, as labelled. Not financial, legal or insurance advice.</footer>
+  <footer>Verify important details with your insurer. Explanations may be incomplete. Not financial, medical or legal advice.</footer>
 </main>
 </body>
 </html>
