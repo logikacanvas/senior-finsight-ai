@@ -11,6 +11,8 @@ const indicator = el('voice-indicator'), indicatorLabel = el('voice-label');
 const sourcePanel = el('source-panel'), responseMode = el('response-mode');
 const modeLabel = el('mode-label'), recap = el('recap');
 const finish = el('finish');
+const simplifyAction=el('simplify-answer'),replayAction=el('replay-answer'),replayRecap=el('replay-recap');
+let spokenRecap='';
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const documents = {
   health: 'Health insurance',
@@ -57,6 +59,10 @@ function renderControls() {
   sendCaptured.hidden = !(unexpectedEnd && question.value.trim() && !processing && !sessionFinished);
   finish.hidden = !discussion.length || sessionFinished;
   finish.disabled = !discussion.length || processing || listening || starting;
+  simplifyAction.hidden = !lastAnswer || sessionFinished;
+  replayAction.hidden = !lastAnswer || sessionFinished;
+  simplifyAction.disabled = processing || listening || starting;
+  replayAction.disabled = processing || listening || starting;
   if (sessionFinished) {
     primary.textContent = '🎙 Start a new conversation';
     primary.disabled = false;
@@ -202,7 +208,7 @@ async function submitQuestion() {
     const r = await fetch(uploadMode?'/api/document-chat':'/api/chat', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify(uploadMode ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations)} : {documentId:selected, question:text, history:{lastAnswer,lastCitations}})
+      body: JSON.stringify(uploadMode ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations),history:{lastAnswer,lastCitations}} : {documentId:selected, question:text, history:{lastAnswer,lastCitations}})
     });
     const result = await r.json();
     if (!r.ok) {
@@ -255,7 +261,10 @@ async function submitQuestion() {
         lastAnswer = result.text;
         lastCitations = cited;
       }
-      discussion.push({question:text,response:result.text,refs:cited,phase:result.phase});
+      if(uploadMode&&result.phase==='simplified'&&discussion.length&&discussion[discussion.length-1].refs.length){
+        discussion[discussion.length-1].response=result.text;
+        if(cited.length)discussion[discussion.length-1].refs=cited;
+      }else discussion.push({question:text,response:result.text,refs:cited,phase:result.phase});
     }
     if (discussion.length > 20) discussion.shift();
     question.value = '';
@@ -276,6 +285,12 @@ async function submitQuestion() {
   }
 }
 
+simplifyAction.addEventListener('click',()=>{
+ if(!lastAnswer||processing||sessionFinished)return;
+ question.value='Can you explain that more simply?';submitQuestion();
+});
+replayAction.addEventListener('click',()=>{if(lastAnswer&&!processing&&!listening&&!starting)speak(lastAnswer);});
+replayRecap.addEventListener('click',()=>{if(spokenRecap)speak(spokenRecap);});
 question.addEventListener('input', () => {
   if (listening || starting) return;
   unexpectedEnd = false;
@@ -418,17 +433,12 @@ async function finishAndRecap() {
   renderControls();
   try {
     const uploadMode=Boolean(window.FinSightUpload?.active());
-    const r = uploadMode ? null : await fetch('/api/recap', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({documentId:selected, discussion})
+    const r=await fetch(uploadMode?'/api/document-recap':'/api/recap',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(uploadMode?{discussion}:{documentId:selected,discussion})
     });
-    const result = uploadMode ? {
-      highlights:discussion.filter(x=>x.refs.length).slice(0,5).map(x=>({text:x.response.slice(0,260),heading:'Uploaded PDF',clauseId:x.refs.join(', ')})),
-      intro:'We did not confirm any policy details.',
-      spoken:'Here is a recap of what we discussed. Please verify the original pages.',
-      caution:'AI explanations may omit exclusions or conditions. Check the original PDF.'
-    } : await r.json();
+    if(!r.ok)throw Error('Recap service unavailable');
+    const result=await r.json();
     if ((r&&!r.ok) || !Array.isArray(result.highlights)) throw Error('Recap could not be prepared');
     recap.replaceChildren();
     const title = document.createElement('h3');
@@ -461,7 +471,9 @@ async function finishAndRecap() {
     finish.hidden = true;
     question.readOnly = true;
     setStatus('Conversation completed');
-    speak(result.spoken);
+    spokenRecap=result.spoken||[result.intro,...result.highlights.map(h=>h.text)].join(' ');
+    replayRecap.hidden=false;
+    speak(spokenRecap);
   } catch {
     recap.textContent = 'I could not prepare your recap. Your earlier explanations and their supporting clauses are still visible above. Please check the source document with its issuer.';
     setStatus('Recap unavailable');
@@ -482,6 +494,7 @@ function resetSession() {
   lastCitations = [];
   lastSpeech = '';
   discussion = [];
+  spokenRecap='';replayRecap.hidden=true;
   question.value = '';
   question.readOnly = false;
   recap.textContent = '';
@@ -501,7 +514,7 @@ async function checkMode() {
     const r = await fetch('/api/status');
     const data = await r.json();
     modeLabel.textContent = data.mode === 'ai-available'
-      ? 'AI provider configured · Sample documents only'
+      ? 'AI explanations available'
       : 'Guided Sample Mode · No LLM connected';
   } catch { modeLabel.textContent = 'Explanation service unavailable'; }
 }
@@ -512,7 +525,7 @@ window.addEventListener('finsight-document-change',event=>{
     cancelAudio();selected='uploaded';welcomePlayed=false;sessionFinished=false;lastAnswer='';lastCitations=[];discussion=[];
     question.value='';question.readOnly=false;recap.textContent='';sourcePanel.replaceChildren();responseMode.textContent='';
     answer.textContent='Your document is ready. What would you like to understand?';selection.textContent=event.detail.name;
-    finish.hidden=true;setStatus('PDF ready');renderControls();
+    finish.hidden=true;spokenRecap='';replayRecap.hidden=true;setStatus('PDF ready');renderControls();
   }else selectDocument('health',{announce:false});
 });
 selectDocument('health', {announce: false});

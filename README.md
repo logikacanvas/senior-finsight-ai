@@ -95,3 +95,7 @@ From the project folder: `docker compose up --build`. The app must show a main s
 ## Upload-first document UX
 
 The development interface accepts manually chosen or drag-and-dropped text-selectable PDFs up to **2 MiB**, with **no fixed page-count restriction**. PDF.js extracts pages in the browser. For each question, up to four selected source excerpts (up to 1000 characters each) are sent to the existing Gemini-backed Worker endpoint, with the existing rate limits. Original PDF bytes are not uploaded or stored on our backend. There is no application database storing the conversation, but the provider processes submitted excerpts according to its terms. Scanned and password-protected PDFs are not supported. Page citations must be checked against the original document. Complex cross references, endorsements and tables may not be resolved reliably. This is a development prototype, not a claim or eligibility determination.
+
+
+## V1.1 conversational understanding
+Versioned prompts live in `server/prompts/`. Uploaded-PDF requests reuse cited evidence for simple follow-ups. The browser provides "Explain more simply", "Hear again" and recap playback. Page retrieval boosts policy exceptions and endorsements but is not exhaustive contract reasoning. The PDF stays on the user's device; selected excerpts go to the provider, and no document database was added. Prompt changes deploy through the existing `develop` Cloudflare build pipeline.

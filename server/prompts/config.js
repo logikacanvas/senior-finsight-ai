@@ -1,0 +1,1 @@
+"use strict"; module.exports=Object.freeze({explanation:"v2",followup:"v1",recap:"v1"});

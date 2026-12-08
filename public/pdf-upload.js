@@ -6,14 +6,36 @@
  const words=s=>[...new Set(String(s).toLowerCase().match(/[a-z]{3,}|\d{2,}/g)||[])].filter(w=>!stop.has(w));
  function status(t,error=false){$("upload-status").textContent=t;$("upload-status").classList.toggle("error",error);}
  function evidence(q,previous=[]) {
-   const terms=words(q);
-   let found=pages.map(p=>({p,score:terms.reduce((n,w)=>n+(p.text.toLowerCase().includes(w)?1:0),0)})).filter(x=>x.score).sort((a,b)=>b.score-a.score||a.p.page-b.p.page).slice(0,4).map(x=>x.p);
-   if(!found.length&&terms.length===0) found=pages.filter(p=>previous.includes(p.id)).slice(0,4);
-   return found.map(p=>{
-     const lower=p.text.toLowerCase();let at=0;
-     for(const word of terms){const i=lower.indexOf(word);if(i>=0){at=Math.max(0,i-180);break;}}
-     return {id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(at,at+1000)};
-   });
+  const query=String(q||"").toLowerCase();
+  const followup=/\b(?:simplif(?:y|ied)|make (?:that|it) easier|in simpler words|explain (?:that|it|this)|clarify (?:that|it)|what does (?:that|it) mean|break (?:that|it) down)\b/.test(query);
+  if(followup&&previous.length){
+   return pages.filter(p=>previous.includes(p.id)).slice(0,4).map(p=>({
+    id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(0,1000)
+   }));
+  }
+  const aliases={icu:["intensive care","critical care"],rent:["room rent","room charges","accommodation"],
+   waiting:["waiting period","months"],surgery:["procedure","operation","treatment"],
+   cover:["covered","benefit","coverage"],limit:["cap","maximum","sublimit"],
+   deductible:["deductible","excess"],exception:["endorsement","override"]};
+  const expanded=[...new Set(words(q).flatMap(w=>[w,...(aliases[w]||[])]))];
+  const ranked=pages.map(p=>{
+   const lower=p.text.toLowerCase();let score=0;
+   for(const term of expanded)if(lower.includes(term))score+=term.includes(" ")?3:1;
+   if(/icu|intensive care/.test(query)&&/icu|intensive care/.test(lower))score+=7;
+   if(/room|rent|icu/.test(query)&&/endorsement|exception|override/.test(lower))score+=3;
+   if(/cover|pay|eligible|claim/.test(query)&&/waiting period|exclusion|endorsement/.test(lower))score+=2;
+   return {p,score};
+  }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||x.p.page-y.p.page);
+  const selected=ranked.slice(0,4).map(x=>x.p);
+  if(selected.length&&/room|rent|icu|cover/.test(query)){
+   const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text)&&!selected.includes(x.p));
+   if(special){if(selected.length===4)selected.pop();selected.push(special.p);}
+  }
+  return selected.map(p=>{
+   const lower=p.text.toLowerCase();let at=0;
+   for(const term of expanded){const n=lower.indexOf(term);if(n>=0){at=Math.max(0,n-180);break;}}
+   return {id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(at,at+1000)};
+  });
  }
  function reset(announce=true){
    seq++;pages=[];ready=false;loading=false;

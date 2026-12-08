@@ -16,7 +16,7 @@ export default {
     // Guard the costly AI route before parsing or calling Gemini. The built-in
     // Cloudflare counters are approximate and local to a Cloudflare location.
     // When AI is off, the existing guided sample remains available.
-    if (method === "POST" && ["/api/chat","/api/document-chat"].includes(url.pathname) && env.AI_ENABLED === "true") {
+    if (method === "POST" && ["/api/chat","/api/document-chat","/api/document-recap"].includes(url.pathname) && env.AI_ENABLED === "true") {
       const visitorLimiter = env.AI_VISITOR_LIMITER;
       const totalLimiter = env.AI_GLOBAL_LIMITER;
       if (typeof visitorLimiter?.limit !== "function" || typeof totalLimiter?.limit !== "function")
