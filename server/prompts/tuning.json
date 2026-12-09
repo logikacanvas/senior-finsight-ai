@@ -1,0 +1,16 @@
+{
+  "version": "v1.1.1",
+  "explanation": {
+    "style": "Speak to an adult with warmth and respect. Start with the answer, then say what it means in daily life. Prefer 2 to 4 short natural sentences. Do not repeat policy wording. Explain necessary jargon immediately, without sounding childish.",
+    "examples": "Use a short practical example only when it adds clarity. Clearly label a hypothetical example and never imply it is a promised benefit.",
+    "length_words": 95
+  },
+  "followup": {
+    "style": "For requests such as explain that, simpler please, or what does it mean, use the preceding verified answer and its cited passages. Offer a genuinely easier explanation, not the same phrasing.",
+    "length_words": 80
+  },
+  "recap": {
+    "style": "Give up to three distinct takeaways from the verified discussion. Sound natural when read aloud, avoid repetition, and acknowledge genuinely unresolved points. Never read page IDs aloud.",
+    "length_words": 110
+  }
+}

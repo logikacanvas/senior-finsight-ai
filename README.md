@@ -99,3 +99,12 @@ The development interface accepts manually chosen or drag-and-dropped text-selec
 
 ## V1.1 conversational understanding
 Versioned prompts live in `server/prompts/`. Uploaded-PDF requests reuse cited evidence for simple follow-ups. The browser provides "Explain more simply", "Hear again" and recap playback. Page retrieval boosts policy exceptions and endorsements but is not exhaustive contract reasoning. The PDF stays on the user's device; selected excerpts go to the provider, and no document database was added. Prompt changes deploy through the existing `develop` Cloudflare build pipeline.
+
+
+### Prompt tuning (V1.1.1)
+Edit `server/prompts/tuning.json` for default plain-language style, follow-up wording and recap voice. Changes to the file follow the normal GitHub-to-Cloudflare deployment process.
+For **dashboard-managed tuning without editing GitHub source**, optionally set a Cloudflare Worker environment **text variable** named `PROMPT_TUNING_JSON` with JSON containing only the keys `explanation.style`, `explanation.examples`, `explanation.length_words`, `followup.style`, `followup.length_words`, `recap.style`, and `recap.length_words`. Example:
+```json
+{"explanation":{"style":"Use short, friendly everyday English.","length_words":75},"followup":{"style":"Explain the earlier cited answer in simpler words."},"recap":{"style":"Speak three clear takeaways.","length_words":90}}
+```
+The runtime rejects overlong or out-of-range values and ignores unknown fields. Immutable safety requirements, page grounding and JSON output requirements are kept separately in source code. A Cloudflare dashboard variable change can create a new Worker deployment/version; no GitHub code change is necessary for such edits. Do not put secrets or personal document content into prompt tuning. Check the Cloudflare deployed version after changes. One override does not require a new database or a public prompt editor.

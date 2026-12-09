@@ -20,7 +20,8 @@ function providerConfig(env) {
   return {
     LLM_BASE_URL: String(env?.LLM_BASE_URL || ""),
     LLM_MODEL: String(env?.LLM_MODEL || ""),
-    LLM_API_KEY: String(env?.LLM_API_KEY || "")
+    LLM_API_KEY: String(env?.LLM_API_KEY || ""),
+    PROMPT_TUNING_JSON: typeof env?.PROMPT_TUNING_JSON==="string"?env.PROMPT_TUNING_JSON:""
   };
 }
 // env is read only from the trusted server environment / Worker secrets.

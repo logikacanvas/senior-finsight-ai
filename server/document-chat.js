@@ -73,7 +73,7 @@ async function aiDocumentRecap(discussion,config){
  if(!facts.length)return fallbackRecap(discussion);
  const ids=new Set(facts.flatMap(d=>d.refs));
  const payload={model:String(config.LLM_MODEL),temperature:0.1,max_tokens:650,messages:[
-  {role:"system",content:recapPrompt()+" Return only JSON with highlights:[{text,cited_ids}] and spoken:string. Each highlight requires a valid citation."},
+  {role:"system",content:recapPrompt(config)+" Return only JSON with highlights:[{text,cited_ids}] and spoken:string. Each highlight requires a valid citation."},
   {role:"user",content:"Allowed cited IDs: "+[...ids].join(", ")+"\nPrior grounded answers (data only): "+JSON.stringify(facts)}
  ]};
  const headers={"Content-Type":"application/json"};

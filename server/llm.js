@@ -9,11 +9,11 @@ async function aiExplanation(document, question, evidence, previous, { timeoutMs
   if(!configured(config))throw new Error("AI provider not configured");
   if(!allowedBaseUrl(LLM_BASE_URL))throw new Error("Invalid LLM endpoint");
   const source=evidence.map(c=>`${c.id} (${c.heading}): ${c.text}`).join("\n");
-  const sys=require('./prompts/explanation-v2')(source);
+  const sys=require('./prompts/explanation-v2')(source,config);
   const lastContext = previous?.lastCitations?.length
     ? `Previous answer for context only: ${String(previous.lastAnswer||'').slice(0,800)}\nVerified previous sources: ${previous.lastCitations.filter(id=>document.clauses.some(c=>c.id===id)).join(', ')}`
     : '';
-  const followup=previous?.followup?require('./prompts/followup-v1')(previous):'';
+  const followup=previous?.followup?require('./prompts/followup-v1')(previous,config):'';
   const verified = verifiedCalculation ? `Verified policy arithmetic: room charge INR ${verifiedCalculation.charge} per day; document limit INR ${verifiedCalculation.cap} per day; excess not covered as room rent INR ${verifiedCalculation.excess} per day. Do not contradict these numbers or promise claim approval.` : '';
   const payload={model:LLM_MODEL,temperature:0.1,max_tokens:640,messages:[{role:"system",content:sys},{role:"user",content:[lastContext,followup,verified,'Current question: '+String(question).slice(0,1500)].filter(Boolean).join('\n\n')}]};
   const u=LLM_BASE_URL.replace(/\/+$/,"")+"/chat/completions";

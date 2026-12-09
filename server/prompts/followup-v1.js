@@ -1,7 +1,12 @@
 "use strict";
-module.exports=p=>[
- "User is following up on the previous sourced answer. Explain the same subject more simply rather than searching for a new policy topic.",
- "Prior answer for conversational context only: "+String(p.lastAnswer||"").slice(0,700),
- "Previously cited IDs: "+(p.lastCitations||[]).join(", "),
- "Only current supplied evidence can support factual claims."
-].join("\n");
+const {getTuning}=require("./config");
+module.exports=(previous,env={})=>{
+ const {followup}=getTuning(env);
+ return [
+ followup.style,
+ "Keep the new explanation generally under "+followup.length_words+" words.",
+ "Previous answer is context only, not an authoritative source: "+String(previous?.lastAnswer||"").slice(0,700),
+ "Previous source IDs: "+(Array.isArray(previous?.lastCitations)?previous.lastCitations:[]).join(", "),
+ "Only currently supplied ALLOWED EVIDENCE may support factual claims. Do not invent new facts."
+ ].join("\n");
+};
