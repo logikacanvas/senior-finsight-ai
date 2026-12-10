@@ -21,5 +21,8 @@ test("V1.1 recap rejects made-up source identifiers",async()=>{
 });
 test("V1.1 explanation prompt is not inline",()=>{
  const prompt=require("../server/prompts/explanation-v2")("P12: ICU exception");
- assert.match(prompt,/everyday English/);assert.match(prompt,/P12: ICU exception/);
+ const {defaults}=require("../server/prompts/config");
+ assert.ok(prompt.includes(defaults.explanation.style),"prompt should load editable style from tuning.json");
+ assert.match(prompt,/P12: ICU exception/);
+ assert.match(prompt,/Only ALLOWED EVIDENCE/);
 });
