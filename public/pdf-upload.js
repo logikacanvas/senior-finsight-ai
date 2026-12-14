@@ -37,18 +37,21 @@
    if(/cover|pay|eligible|claim/.test(query)&&/waiting period|exclusion|endorsement/.test(lower))score+=2;
    return {p,score};
   }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||x.p.page-y.p.page);
-  const selected=ranked.slice(0,4).map(x=>x.p);
-  const required=[];
-  if(/\b(?:wait|waiting|periods?)\b/.test(query))required.push(/\bwaiting periods?\b/i);
-  if(/\b(?:exclusion|excluded|not covered)\b/.test(query))required.push(/\b(?:general exclusions|exclusions and non.payable)\b/i);
-  for(const pattern of required){
-    const found=pages.find(p=>pattern.test(p.text.slice(0,320)));
-    if(found&&!selected.includes(found)){if(selected.length===4)selected.pop();selected.push(found);}
+  // Reserve evidence slots for every explicitly requested topic.
+  const mustHave=[];
+  if(/\b(?:wait|waiting|periods?)\b/.test(query)){
+    const p=pages.find(p=>/\bwaiting periods?\b/i.test(p.text.slice(0,320)));
+    if(p)mustHave.push(p);
   }
-  if(selected.length&&/room|rent|icu|cover/.test(query)){
-   const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text)&&!selected.includes(x.p));
-   if(special){if(selected.length===4)selected.pop();selected.push(special.p);}
+  if(/\b(?:exclusion|excluded|not covered)\b/.test(query)){
+    const p=pages.find(p=>/\b(?:general exclusions|exclusions and non.payable)\b/i.test(p.text.slice(0,320)));
+    if(p&&!mustHave.includes(p))mustHave.push(p);
   }
+  if(/room|rent|icu|cover/.test(query)){
+    const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text));
+    if(special&&!mustHave.includes(special.p))mustHave.push(special.p);
+  }
+  const selected=[...mustHave,...ranked.map(x=>x.p).filter(p=>!mustHave.includes(p))].slice(0,4);
   return selected.map(p=>{
    const lower=p.text.toLowerCase();let at=0;
    for(const term of expanded){const n=lower.indexOf(term);if(n>=0){at=Math.max(0,n-180);break;}}
