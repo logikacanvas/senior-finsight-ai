@@ -38,9 +38,43 @@ test("whole-document summary reaches the model with all page evidence and longer
   assert.match(sent.messages[0].content,/P10/);
  } finally {global.fetch=original;}
 });
+test("long summary pages accepted but ordinary question passages remain capped",()=>{
+ const long=sample.map((p,i)=>({...p,text:("Policy coverage details "+i+" ").repeat(65)+" Final exclusion and qualification."}));
+ assert.ok(long.every(p=>p.text.length>1100));
+ assert.equal(validate({question:"Summarise the entire document",evidence:long}).evidence.length,10);
+ assert.equal(validate({question:"Summarise exclusions and waiting periods",evidence:long.slice(0,4)}).evidence.length,4);
+ assert.ok(validate({question:"What is the room-rent limit?",evidence:long.slice(0,1)}).error);
+});
 test("keyless mode never claims to have generated a summary",async()=>{
  const response=await handleDocumentChat({question:"Summarise this entire document",evidence:sample},{},false);
  assert.equal(response.status,200);
  assert.equal(response.data.mode,"document");
  assert.match(response.data.text,/AI explanations are unavailable/);
+});
+
+test("browser evidence keeps the end of each policy page for whole-document summaries",()=>{
+ const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+ const script=fs.readFileSync(path.join(__dirname,"../public/pdf-upload.js"),"utf8");
+ const policyPages=Array.from({length:10},(_,i)=>({
+  id:"P"+(i+1),page:i+1,
+  text:"LOGIKA TEST HEALTH SHIELD Page "+(i+1)+" "+(i===4?"5. Waiting periods. ":i===6?"7. General exclusions. ":"")+("Policy detail, benefit condition and document wording. ").repeat(25)+
+   (i===7?" Enhanced ICU Accommodation Endorsement: actual reasonable ICU charges, not ordinary room-rent cap.":" End-of-page exclusion and qualification.")
+ }));
+ const ctx={window:{},document:{getElementById:()=>({addEventListener(){}})},__TEST_PAGES__:policyPages};
+ const patched=script.replace("let pages=[],url=\"\",ready=false","let pages=globalThis.__TEST_PAGES__,url=\"\",ready=false");
+ assert.notEqual(patched,script,"test must inject pages into exact current source");
+ vm.runInNewContext(patched,ctx);
+ for(const question of [
+  "Give me the five most important points from this policy",
+  "Summarise the entire document in simple language",
+  "Provide a one line summary for each of the sections mentioned in this insurance document"
+ ]){
+  const evidence=ctx.window.FinSightUpload.evidence(question);
+  assert.equal(evidence.length,10);
+  for(const passage of evidence)assert.match(passage.text,/End-of-page exclusion|Enhanced ICU Accommodation Endorsement/);
+  assert.match(evidence[7].text,/Enhanced ICU Accommodation Endorsement/);
+ }
+ const targeted=ctx.window.FinSightUpload.evidence("Summarise the exclusions and waiting periods");
+ assert.ok(targeted.length>=2);
+ assert.ok(targeted.every(p=>p.text.length>900));
 });

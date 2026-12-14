@@ -10,15 +10,17 @@ function broadSummary(question){
  const specific=/\b(?:exclusions?|waiting periods?|room rent|deductible|co.pay|cataract|knee|icu|claims?)\b/.test(q);
  return entire||(summary&&!specific);
 }
+function summaryRequested(question){return /\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/i.test(String(question||""));}
 function validate(input){
  const question=typeof input?.question==="string"?input.question.trim():"";
  if(!question||question.length>500)return {error:"Please ask a shorter question."};
  const overview=broadSummary(question);
+ const isSummary=overview||summaryRequested(question);
  if(!Array.isArray(input?.evidence)||input.evidence.length>(overview?12:4))return {error:"Invalid document evidence."};
  const evidence=[];
  for(const p of input.evidence){
   if(!p||!Number.isSafeInteger(p.page)||p.page<1||p.page>1000000||p.id!=="P"+p.page||
-    p.heading!=="Page "+p.page||typeof p.text!=="string"||p.text.length<30||p.text.length>1100||
+    p.heading!=="Page "+p.page||typeof p.text!=="string"||p.text.length<30||p.text.length>(isSummary?2800:1100)||
     evidence.some(e=>e.id===p.id))return {error:"Invalid document evidence."};
   evidence.push({id:p.id,page:p.page,heading:p.heading,text:p.text});
  }
@@ -114,4 +116,4 @@ async function handleDocumentRecap(input,config={},allowAI=false){
  if(allowAI&&configured(config))try{return {status:200,data:await aiDocumentRecap(discussion,config)};}catch{}
  return {status:200,data:fallbackRecap(discussion)};
 }
-module.exports={broadSummary,validate,numbersGrounded,handleDocumentChat,validateDiscussion,fallbackRecap,handleDocumentRecap};
+module.exports={broadSummary,summaryRequested,validate,numbersGrounded,handleDocumentChat,validateDiscussion,fallbackRecap,handleDocumentRecap};

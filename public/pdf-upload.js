@@ -5,6 +5,7 @@
  const stop=new Set("what where how when why who which that this those these your from about with would could should explain please document policy insurance page tell show mean does can the and for you are was were but not under will have has into all any it my is".split(" "));
  const words=s=>[...new Set(String(s).toLowerCase().match(/[a-z]{3,}|\d{2,}/g)||[])].filter(w=>!stop.has(w));
  function status(t,error=false){$("upload-status").textContent=t;$("upload-status").classList.toggle("error",error);}
+ function summaryRequested(q){return /\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/i.test(String(q||""));}
  function broadSummary(q) {
   const text=String(q||"").toLowerCase();
   const entire=/\b(?:entire|whole|full|all sections|each section|every section|section.by.section)\b/.test(text);
@@ -15,7 +16,8 @@
  function evidence(q,previous=[]) {
   if(broadSummary(q)){
    if(pages.length>12)return [];
-   return pages.map(p=>({id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(0,900)}));
+   // Send complete text for typical policy pages. Preserve the end-of-page exclusions and qualifications.
+   return pages.map(p=>({id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(0,2800)}));
   }
   const query=String(q||"").toLowerCase();
   const followup=/\b(?:simplif(?:y|ied)|make (?:that|it) easier|in simpler words|explain (?:that|it|this)|clarify (?:that|it)|what does (?:that|it) mean|break (?:that|it) down)\b/.test(query);
@@ -55,7 +57,8 @@
   return selected.map(p=>{
    const lower=p.text.toLowerCase();let at=0;
    for(const term of expanded){const n=lower.indexOf(term);if(n>=0){at=Math.max(0,n-180);break;}}
-   return {id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(at,at+1000)};
+   // Topic-focused summaries need whole clauses, not an isolated 1,000-character snippet.
+   return {id:p.id,page:p.page,heading:"Page "+p.page,text:summaryRequested(q)?p.text.slice(0,2800):p.text.slice(at,at+1000)};
   });
  }
  function reset(announce=true){
@@ -101,5 +104,5 @@
  $("upload-drop").addEventListener("dragleave",e=>e.currentTarget.classList.remove("drag-over"));
  $("upload-drop").addEventListener("drop",e=>{e.preventDefault();e.currentTarget.classList.remove("drag-over");open(e.dataTransfer.files[0]);});
  $("change-file").addEventListener("click",()=>reset());
- window.FinSightUpload={active:()=>ready,evidence,broadSummary,pageUrl:p=>url?url+"#page="+p:null,reset};
+ window.FinSightUpload={active:()=>ready,evidence,broadSummary,summaryRequested,pageUrl:p=>url?url+"#page="+p:null,reset};
 })();
