@@ -43,12 +43,9 @@ export default {
       if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json"))
         return json(415, { error: "Only JSON requests are supported." });
       const length = Number(request.headers.get("Content-Length") || 0);
-      // Only the uploaded-document route accepts a larger body for bounded multi-page evidence.
-      // Other API routes retain the original 16 KB ceiling.
-      const maxBody = url.pathname === "/api/document-chat" ? 48000 : 16000;
-      if (length > maxBody) return json(413, { error: "Request too large." });
+      if (length > 16000) return json(413, { error: "Request too large." });
       const content = await request.text();
-      if (content.length > maxBody) return json(413, { error: "Request too large." });
+      if (content.length > 16000) return json(413, { error: "Request too large." });
       try { data = JSON.parse(content || "{}"); }
       catch { return json(400, { error: "Invalid JSON." }); }
       if (data === null || typeof data !== "object" || Array.isArray(data))

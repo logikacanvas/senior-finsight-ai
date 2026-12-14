@@ -137,18 +137,3 @@ test('Limiter errors fail closed, while keyless sample remains usable',async()=>
   const safe=await post('/api/chat',{documentId:'health',question:'Explain room rent'});
   assert.equal(safe.status,200);
 });
-
-test('Worker accepts bounded multi-page document summaries above normal 16 KB ceiling',async()=>{
- const ten=Array.from({length:10},(_,i)=>({id:'P'+(i+1),page:i+1,heading:'Page '+(i+1),
-  text:'Real policy wording with exclusion and waiting period conditions. '+('Inpatient expense criteria and supporting evidence. ').repeat(30)}));
- const body={question:'Summarise the entire document',evidence:ten};
- assert.ok(JSON.stringify(body).length>16000);
- const r=await post('/api/document-chat',body);
- assert.equal(r.status,200);
- const d=await r.json();
- assert.equal(d.mode,'document');
-});
-test('Worker still rejects oversized non-document requests',async()=>{
- const r=await post('/api/recap',{documentId:'health',discussion:[{question:'x'.repeat(17000),refs:[]}]});
- assert.equal(r.status,413);
-});

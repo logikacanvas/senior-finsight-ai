@@ -205,19 +205,10 @@ async function submitQuestion() {
   }, 6500);
   try {
     const uploadMode=Boolean(window.FinSightUpload?.active());
-    const requestBody=uploadMode
-      ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations),history:{lastAnswer,lastCitations},documentPageCount:window.FinSightUpload.totalPages()}
-      : {documentId:selected,question:text,history:{lastAnswer,lastCitations}};
-    if(uploadMode){
-      const issue=window.FinSightUpload.selectionWarning();
-      if(issue){answer.textContent=issue;setStatus('Document summary limit');return;}
-      if(new TextEncoder().encode(JSON.stringify(requestBody)).length>48000){
-        answer.textContent='The complete document is too large for one summary request. Please ask about a specific section.';
-        setStatus('Document summary limit');return;
-      }
-    }
     const r = await fetch(uploadMode?'/api/document-chat':'/api/chat', {
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(requestBody)
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(uploadMode ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations),history:{lastAnswer,lastCitations}} : {documentId:selected, question:text, history:{lastAnswer,lastCitations}})
     });
     const result = await r.json();
     if (!r.ok) {
@@ -268,12 +259,12 @@ async function submitQuestion() {
       // This matters when the user then says "Could you explain that again?".
       if (cited.length && !['unknown', 'repeated'].includes(result.phase)) {
         lastAnswer = result.text;
-        lastCitations = cited.slice(0,4);
+        lastCitations = cited;
       }
       if(uploadMode&&result.phase==='simplified'&&discussion.length&&discussion[discussion.length-1].refs.length){
         discussion[discussion.length-1].response=result.text;
         if(cited.length)discussion[discussion.length-1].refs=cited;
-      }else discussion.push({question:text,response:result.text.slice(0,3600),refs:cited.slice(0,12),phase:result.phase});
+      }else discussion.push({question:text,response:result.text,refs:cited,phase:result.phase});
     }
     if (discussion.length > 20) discussion.shift();
     question.value = '';

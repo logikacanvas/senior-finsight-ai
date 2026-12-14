@@ -2,26 +2,10 @@
 (() => {
  const $=id=>document.getElementById(id),MAX=2*1024*1024;
  let pages=[],url="",ready=false,loading=false,seq=0;
- let selectionWarning="";
  const stop=new Set("what where how when why who which that this those these your from about with would could should explain please document policy insurance page tell show mean does can the and for you are was were but not under will have has into all any it my is".split(" "));
  const words=s=>[...new Set(String(s).toLowerCase().match(/[a-z]{3,}|\d{2,}/g)||[])].filter(w=>!stop.has(w));
  function status(t,error=false){$("upload-status").textContent=t;$("upload-status").classList.toggle("error",error);}
- function summaryRequested(q){return /\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/i.test(String(q||""));}
- function broadSummary(q) {
-  const text=String(q||"").toLowerCase();
-  const entire=/\b(?:entire|whole|full|all sections|each section|every section|section.by.section)\b/.test(text);
-  const summary=/\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/.test(text);
-  const specific=/\b(?:exclusions?|waiting periods?|room rent|deductible|co.pay|cataract|knee|icu|claims?)\b/.test(text);
-  return entire||(summary&&!specific);
- }
  function evidence(q,previous=[]) {
-  selectionWarning="";
-  // Route full-document summaries separately from targeted questions.
-  if(broadSummary(q)){
-   if(pages.length>12){selectionWarning="This document exceeds the 12-page full-summary limit. Please ask about a specific section instead.";return [];}
-   if(pages.some(p=>p.text.length>2800)){selectionWarning="This document has a page too long for a complete summary. Please ask about a specific topic instead.";return [];}
-   return pages.map(p=>({id:p.id,page:p.page,heading:"Page "+p.page,text:p.text}));
-  }
   const query=String(q||"").toLowerCase();
   const followup=/\b(?:simplif(?:y|ied)|make (?:that|it) easier|in simpler words|explain (?:that|it|this)|clarify (?:that|it)|what does (?:that|it) mean|break (?:that|it) down)\b/.test(query);
   if(followup&&previous.length){
@@ -42,33 +26,19 @@
    if(/cover|pay|eligible|claim/.test(query)&&/waiting period|exclusion|endorsement/.test(lower))score+=2;
    return {p,score};
   }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||x.p.page-y.p.page);
-  // Reserve evidence slots for every explicitly requested topic.
-  const mustHave=[];
-  if(/\b(?:wait|waiting|periods?)\b/.test(query)){
-    const p=pages.find(p=>/\b5\.\s*waiting periods?\b/i.test(p.text.slice(0,320))) || pages.find(p=>/^waiting periods?\b/i.test(p.text.slice(0,150)));
-    if(p)mustHave.push(p);
+  const selected=ranked.slice(0,4).map(x=>x.p);
+  if(selected.length&&/room|rent|icu|cover/.test(query)){
+   const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text)&&!selected.includes(x.p));
+   if(special){if(selected.length===4)selected.pop();selected.push(special.p);}
   }
-  if(/\b(?:exclusions?|excluded|not covered)\b/.test(query)){
-    const p=pages.find(p=>/\b7\.\s*general exclusions\b/i.test(p.text.slice(0,320))) || pages.find(p=>/\bgeneral exclusions and non.payable items\b/i.test(p.text.slice(0,320)));
-    if(p&&!mustHave.includes(p))mustHave.push(p);
-  }
-  if(/room|rent|icu|cover/.test(query)){
-    const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text));
-    if(special&&!mustHave.includes(special.p))mustHave.push(special.p);
-  }
-  const selected=[...mustHave,...ranked.map(x=>x.p).filter(p=>!mustHave.includes(p))].slice(0,4);
   return selected.map(p=>{
    const lower=p.text.toLowerCase();let at=0;
    for(const term of expanded){const n=lower.indexOf(term);if(n>=0){at=Math.max(0,n-180);break;}}
-   // Topic summaries retain the whole selected page or report that it will not fit.
-   return {id:p.id,page:p.page,heading:"Page "+p.page,text:summaryRequested(q)?p.text:p.text.slice(at,at+1000)};
-  }).filter(p=>{
-   if(p.text.length>2800){selectionWarning="The selected section is too long for a complete summary. Please ask a narrower question.";return false;}
-   return true;
+   return {id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(at,at+1000)};
   });
  }
  function reset(announce=true){
-   seq++;pages=[];ready=false;loading=false;selectionWarning="";
+   seq++;pages=[];ready=false;loading=false;
    if(url)URL.revokeObjectURL(url);url="";
    $("pdf-file").value="";$("upload-drop").hidden=false;$("uploaded-file").hidden=true;
    status("PDF only · Maximum 2 MB");
@@ -110,7 +80,5 @@
  $("upload-drop").addEventListener("dragleave",e=>e.currentTarget.classList.remove("drag-over"));
  $("upload-drop").addEventListener("drop",e=>{e.preventDefault();e.currentTarget.classList.remove("drag-over");open(e.dataTransfer.files[0]);});
  $("change-file").addEventListener("click",()=>reset());
- window.FinSightUpload={active:()=>ready,evidence,broadSummary,summaryRequested,
-   selectionWarning:()=>selectionWarning,totalPages:()=>pages.length,
-   pageUrl:p=>url?url+"#page="+p:null,reset};
+ window.FinSightUpload={active:()=>ready,evidence,pageUrl:p=>url?url+"#page="+p:null,reset};
 })();

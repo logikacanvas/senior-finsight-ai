@@ -11,10 +11,9 @@ function json(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(JSON.stringify(data));
 }
-async function readJson(req,pathname) {
-  const maxBody=pathname==="/api/document-chat"?48000:16000;
+async function readJson(req) {
   let body = "";
-  for await (const chunk of req) { body += chunk; if (body.length > maxBody) throw new Error("Request too long"); }
+  for await (const chunk of req) { body += chunk; if (body.length > 16000) throw new Error("Request too long"); }
   const value = JSON.parse(body || "{}");
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("Bad JSON body");
   return value;
@@ -23,7 +22,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname.startsWith("/api/")) {
-      const data = req.method === "POST" ? await readJson(req,url.pathname) : {};
+      const data = req.method === "POST" ? await readJson(req) : {};
       const result = await handleApi(req.method, url.pathname, data, process.env);
       return json(res, result.status, result.data);
     }
