@@ -5,7 +5,18 @@
  const stop=new Set("what where how when why who which that this those these your from about with would could should explain please document policy insurance page tell show mean does can the and for you are was were but not under will have has into all any it my is".split(" "));
  const words=s=>[...new Set(String(s).toLowerCase().match(/[a-z]{3,}|\d{2,}/g)||[])].filter(w=>!stop.has(w));
  function status(t,error=false){$("upload-status").textContent=t;$("upload-status").classList.toggle("error",error);}
+ function broadSummary(q) {
+  const text=String(q||"").toLowerCase();
+  const entire=/\b(?:entire|whole|full|all sections|each section|every section|section.by.section)\b/.test(text);
+  const summary=/\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/.test(text);
+  const specific=/\b(?:exclusions?|waiting periods?|room rent|deductible|co.pay|cataract|knee|icu|claims?)\b/.test(text);
+  return entire||(summary&&!specific);
+ }
  function evidence(q,previous=[]) {
+  if(broadSummary(q)){
+   if(pages.length>12)return [];
+   return pages.map(p=>({id:p.id,page:p.page,heading:"Page "+p.page,text:p.text.slice(0,900)}));
+  }
   const query=String(q||"").toLowerCase();
   const followup=/\b(?:simplif(?:y|ied)|make (?:that|it) easier|in simpler words|explain (?:that|it|this)|clarify (?:that|it)|what does (?:that|it) mean|break (?:that|it) down)\b/.test(query);
   if(followup&&previous.length){
@@ -27,6 +38,13 @@
    return {p,score};
   }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score||x.p.page-y.p.page);
   const selected=ranked.slice(0,4).map(x=>x.p);
+  const required=[];
+  if(/\b(?:wait|waiting|periods?)\b/.test(query))required.push(/\bwaiting periods?\b/i);
+  if(/\b(?:exclusion|excluded|not covered)\b/.test(query))required.push(/\b(?:general exclusions|exclusions and non.payable)\b/i);
+  for(const pattern of required){
+    const found=pages.find(p=>pattern.test(p.text.slice(0,320)));
+    if(found&&!selected.includes(found)){if(selected.length===4)selected.pop();selected.push(found);}
+  }
   if(selected.length&&/room|rent|icu|cover/.test(query)){
    const special=ranked.find(x=>/endorsement|override|exception/i.test(x.p.text)&&!selected.includes(x.p));
    if(special){if(selected.length===4)selected.pop();selected.push(special.p);}
@@ -80,5 +98,5 @@
  $("upload-drop").addEventListener("dragleave",e=>e.currentTarget.classList.remove("drag-over"));
  $("upload-drop").addEventListener("drop",e=>{e.preventDefault();e.currentTarget.classList.remove("drag-over");open(e.dataTransfer.files[0]);});
  $("change-file").addEventListener("click",()=>reset());
- window.FinSightUpload={active:()=>ready,evidence,pageUrl:p=>url?url+"#page="+p:null,reset};
+ window.FinSightUpload={active:()=>ready,evidence,broadSummary,pageUrl:p=>url?url+"#page="+p:null,reset};
 })();
