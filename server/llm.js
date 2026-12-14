@@ -2,20 +2,21 @@
 // Optional OpenAI-compatible provider or local Ollama endpoint. Never expose keys to browser.
 function configured(config=process.env){return Boolean(config?.LLM_BASE_URL && config?.LLM_MODEL);}
 function allowedBaseUrl(value){try{const u=new URL(value);return ["https:","http:"].includes(u.protocol) && !u.username && !u.password && !u.search && !u.hash;}catch{return false;}}
-async function aiExplanation(document, question, evidence, previous, { timeoutMs=15000, verifiedCalculation=null, config=process.env }={}){
+async function aiExplanation(document, question, evidence, previous, { timeoutMs=15000, verifiedCalculation=null, summaryMode=false, config=process.env }={}){
   const LLM_BASE_URL=String(config?.LLM_BASE_URL || "");
   const LLM_MODEL=String(config?.LLM_MODEL || "");
   const LLM_API_KEY=String(config?.LLM_API_KEY || "");
   if(!configured(config))throw new Error("AI provider not configured");
   if(!allowedBaseUrl(LLM_BASE_URL))throw new Error("Invalid LLM endpoint");
   const source=evidence.map(c=>`${c.id} (${c.heading}): ${c.text}`).join("\n");
-  const sys=require('./prompts/explanation-v2')(source,config);
+  const sys=require('./prompts/explanation-v2')(source,config)+(summaryMode?
+  "\nDOCUMENT SUMMARY: Evidence is provided by page. Address the full user request, not only one topic. For section-by-section requests, provide one clear sentence for each distinct main section represented. For high-level summaries, cover major benefits, costs, waiting periods, exclusions, special endorsements and claims as supported. Include supporting page references and all relevant cited_ids. Do not invent missing sections or claim completeness if pages are missing. You may exceed the usual 95-word conversational limit here, but stay concise (roughly 200-300 words).":'');
   const lastContext = previous?.lastCitations?.length
     ? `Previous answer for context only: ${String(previous.lastAnswer||'').slice(0,800)}\nVerified previous sources: ${previous.lastCitations.filter(id=>document.clauses.some(c=>c.id===id)).join(', ')}`
     : '';
   const followup=previous?.followup?require('./prompts/followup-v1')(previous,config):'';
   const verified = verifiedCalculation ? `Verified policy arithmetic: room charge INR ${verifiedCalculation.charge} per day; document limit INR ${verifiedCalculation.cap} per day; excess not covered as room rent INR ${verifiedCalculation.excess} per day. Do not contradict these numbers or promise claim approval.` : '';
-  const payload={model:LLM_MODEL,temperature:0.1,max_tokens:640,messages:[{role:"system",content:sys},{role:"user",content:[lastContext,followup,verified,'Current question: '+String(question).slice(0,1500)].filter(Boolean).join('\n\n')}]};
+  const payload={model:LLM_MODEL,temperature:0.1,max_tokens:summaryMode?1800:640,messages:[{role:"system",content:sys},{role:"user",content:[lastContext,followup,verified,'Current question: '+String(question).slice(0,1500)].filter(Boolean).join('\n\n')}]};
   const u=LLM_BASE_URL.replace(/\/+$/,"")+"/chat/completions";
   const headers={"Content-Type":"application/json"};
   if(LLM_API_KEY)headers.Authorization=`Bearer ${LLM_API_KEY}`;
@@ -30,7 +31,7 @@ async function aiExplanation(document, question, evidence, previous, { timeoutMs
   const citedIds=Array.isArray(result.cited_ids)?result.cited_ids:[];
   const uncertainty=["none","partial","unsupported"].includes(result.uncertainty)?result.uncertainty:(citedIds.length?"partial":"unsupported");
   const allow = new Set(evidence.map(e=>e.id));
-  if(!explanation || explanation.length>1600)throw new Error("AI response invalid");
+  if(!explanation || explanation.length>(summaryMode?3600:1600))throw new Error("AI response invalid");
   if(citedIds.some(id=>!allow.has(id)))throw new Error("AI cited a non-retrieved clause");
   // A model claiming to explain a policy term without evidence cannot be presented as grounded.
   if(citedIds.length===0 && !/cannot|can't|couldn't|not found|insufficient|unclear|do not know/i.test(explanation))throw new Error("AI explanation lacks evidence");
