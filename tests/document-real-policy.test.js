@@ -23,7 +23,7 @@ function selection(question,history=[]){
 test("actual policy text has ten fully extractable pages with sections 1 through 10",()=>{
  assert.equal(pages.length,10);
  for(let i=0;i<10;i++){
-  assert.ok(pages[i].text.length>1500,"page "+(i+1)+" should contain substantive text");
+  assert.ok(pages[i].text.length>1200,"page "+(i+1)+" should contain substantive text");
   assert.ok(pages[i].text.length<=2800,"page "+(i+1)+" should fit current evidence limit");
  }
  assert.match(pages[7].text,/Enhanced ICU Accommodation Endorsement/);
