@@ -78,3 +78,21 @@ test("browser evidence keeps the end of each policy page for whole-document summ
  assert.ok(targeted.length>=2);
  assert.ok(targeted.every(p=>p.text.length>900));
 });
+
+test("full summaries reject incomplete declared page coverage",()=>{
+ const all=Array.from({length:10},(_,i)=>({id:"P"+(i+1),page:i+1,heading:"Page "+(i+1),
+ text:"Coverage page with benefit terms and conditions. ".repeat(3)}));
+ assert.ok(validate({question:"Summarise the entire document",evidence:all.slice(0,9),documentPageCount:10}).error);
+ assert.equal(validate({question:"Summarise the entire document",evidence:all,documentPageCount:10}).error,undefined);
+});
+test("browser summaries do not silently truncate a long page",()=>{
+ const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+ const js=fs.readFileSync(path.join(__dirname,"../public/pdf-upload.js"),"utf8");
+ const ctx={window:{},document:{getElementById:()=>({addEventListener(){}})},__TEST_PAGES__:[
+  {id:"P1",page:1,text:"Policy section wording ".repeat(150)}
+ ]};
+ const modified=js.replace('let pages=[],url="",ready=false','let pages=globalThis.__TEST_PAGES__,url="",ready=false');
+ vm.runInNewContext(modified,ctx);
+ assert.equal(ctx.window.FinSightUpload.evidence("Summarise the entire document").length,0);
+ assert.match(ctx.window.FinSightUpload.selectionWarning(),/too long/);
+});

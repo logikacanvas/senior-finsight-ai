@@ -17,6 +17,13 @@ function validate(input){
  const overview=broadSummary(question);
  const isSummary=overview||summaryRequested(question);
  if(!Array.isArray(input?.evidence)||input.evidence.length>(overview?12:4))return {error:"Invalid document evidence."};
+ // The browser reports extracted page count. Do not claim a complete summary when any page is missing.
+ if(overview&&input?.documentPageCount!==undefined){
+  const total=input.documentPageCount;
+  if(!Number.isSafeInteger(total)||total<1||total>12||input.evidence.length!==total||
+     input.evidence.some((e,i)=>e?.page!==i+1))
+   return {error:"A complete document summary needs all readable pages. Please try again or ask about a specific section."};
+ }
  const evidence=[];
  for(const p of input.evidence){
   if(!p||!Number.isSafeInteger(p.page)||p.page<1||p.page>1000000||p.id!=="P"+p.page||

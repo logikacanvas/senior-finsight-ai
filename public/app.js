@@ -205,10 +205,19 @@ async function submitQuestion() {
   }, 6500);
   try {
     const uploadMode=Boolean(window.FinSightUpload?.active());
+    const requestBody=uploadMode
+      ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations),history:{lastAnswer,lastCitations},documentPageCount:window.FinSightUpload.totalPages()}
+      : {documentId:selected,question:text,history:{lastAnswer,lastCitations}};
+    if(uploadMode){
+      const issue=window.FinSightUpload.selectionWarning();
+      if(issue){answer.textContent=issue;setStatus('Document summary limit');return;}
+      if(new TextEncoder().encode(JSON.stringify(requestBody)).length>48000){
+        answer.textContent='The complete document is too large for one summary request. Please ask about a specific section.';
+        setStatus('Document summary limit');return;
+      }
+    }
     const r = await fetch(uploadMode?'/api/document-chat':'/api/chat', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify(uploadMode ? {question:text,evidence:window.FinSightUpload.evidence(text,lastCitations),history:{lastAnswer,lastCitations}} : {documentId:selected, question:text, history:{lastAnswer,lastCitations}})
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(requestBody)
     });
     const result = await r.json();
     if (!r.ok) {

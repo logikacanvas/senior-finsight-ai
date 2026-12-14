@@ -26,7 +26,7 @@ test("actual policy text has ten fully extractable pages with sections 1 through
   assert.ok(pages[i].text.length>1200,"page "+(i+1)+" should contain substantive text");
   assert.ok(pages[i].text.length<=2800,"page "+(i+1)+" should fit current evidence limit");
  }
- assert.match(pages[7].text,/Enhanced ICU Accommodation Endorsement/);
+ assert.match(pages[7].text,/Endorsement E-ICU-01: Enhanced ICU Accommodation/);
  assert.match(pages[9].text,/Illustrative insurer share/);
 });
 test("all four summary scenarios retain needed source clauses from real PDF text",()=>{
