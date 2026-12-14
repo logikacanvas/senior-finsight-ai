@@ -259,12 +259,12 @@ async function submitQuestion() {
       // This matters when the user then says "Could you explain that again?".
       if (cited.length && !['unknown', 'repeated'].includes(result.phase)) {
         lastAnswer = result.text;
-        lastCitations = cited;
+        lastCitations = cited.slice(0,4);
       }
       if(uploadMode&&result.phase==='simplified'&&discussion.length&&discussion[discussion.length-1].refs.length){
         discussion[discussion.length-1].response=result.text;
         if(cited.length)discussion[discussion.length-1].refs=cited;
-      }else discussion.push({question:text,response:result.text,refs:cited,phase:result.phase});
+      }else discussion.push({question:text,response:result.text.slice(0,3600),refs:cited.slice(0,12),phase:result.phase});
     }
     if (discussion.length > 20) discussion.shift();
     question.value = '';
