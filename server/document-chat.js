@@ -3,10 +3,18 @@
 const {aiExplanation,configured}=require("./llm");
 const {metaFollowupKind}=require("./conversation");
 const recapPrompt=require("./prompts/recap-v1");
+function broadSummary(question){
+ const q=String(question||"").toLowerCase();
+ const entire=/\b(?:entire|whole|full|all sections|each section|every section|section.by.section)\b/.test(q);
+ const summary=/\b(?:summari[sz]e|summary|overview|highlights|key points|important points)\b/.test(q);
+ const specific=/\b(?:exclusions?|waiting periods?|room rent|deductible|co.pay|cataract|knee|icu|claims?)\b/.test(q);
+ return entire||(summary&&!specific);
+}
 function validate(input){
  const question=typeof input?.question==="string"?input.question.trim():"";
  if(!question||question.length>500)return {error:"Please ask a shorter question."};
- if(!Array.isArray(input?.evidence)||input.evidence.length>4)return {error:"Invalid document evidence."};
+ const overview=broadSummary(question);
+ if(!Array.isArray(input?.evidence)||input.evidence.length>(overview?12:4))return {error:"Invalid document evidence."};
  const evidence=[];
  for(const p of input.evidence){
   if(!p||!Number.isSafeInteger(p.page)||p.page<1||p.page>1000000||p.id!=="P"+p.page||
@@ -23,7 +31,7 @@ function validate(input){
 }
 function numbersGrounded(text,question,evidence){
  const nums=s=>(String(s).match(/\d[\d,]*(?:\.\d+)?/g)||[]).map(n=>n.replace(/,/g,""));
- const allowed=new Set(nums(question+" "+evidence.map(e=>e.text).join(" ")));
+ const allowed=new Set(nums(question+" "+evidence.map(e=>e.text+" Page "+e.page).join(" ")));
  return nums(text).every(n=>allowed.has(n));
 }
 async function handleDocumentChat(input,config={},allowAI=false){
@@ -34,7 +42,7 @@ async function handleDocumentChat(input,config={},allowAI=false){
  if(!allowAI||!configured(config))return {status:200,data:{text:"These pages may help, but AI explanations are unavailable. Please check their original wording.",citations:[],refs:evidence,phase:"unknown",mode:"document"}};
  try{
   const previous=followup?{lastAnswer:history.lastAnswer,lastCitations:history.lastCitations.filter(id=>evidence.some(e=>e.id===id)),followup:true}:{lastAnswer:"",lastCitations:[]};
-  const generated=await aiExplanation({title:"Uploaded PDF",clauses:evidence},question,evidence,previous,{config,timeoutMs:14000});
+  const generated=await aiExplanation({title:"Uploaded PDF",clauses:evidence},question,evidence,previous,{config,timeoutMs:14000,summaryMode:broadSummary(question)});
   if(!numbersGrounded(generated.text,question,evidence))return {status:200,data:{text:"I found the passage but couldn't verify the figures in the explanation. Please check the original page.",citations:[],refs:evidence,phase:"unknown",mode:"document",uncertainty:"unsupported"}};
   return {status:200,data:{...generated,phase:followup&&generated.citations.length?"simplified":generated.phase,
    refs:evidence.filter(e=>generated.citations.includes(e.id)),mode:"document-ai"}};
@@ -47,7 +55,7 @@ function validateDiscussion(input){
  const discussion=[];
  for(const entry of input.discussion){
   if(!entry||typeof entry.question!=="string"||typeof entry.response!=="string"||
-    entry.question.length>500||entry.response.length>1600||!Array.isArray(entry.refs)||entry.refs.length>4||
+    entry.question.length>500||entry.response.length>3600||!Array.isArray(entry.refs)||entry.refs.length>12||
     entry.refs.some(id=>typeof id!=="string"||!/^P[1-9][0-9]*$/.test(id)))return null;
   discussion.push({question:entry.question,response:entry.response,refs:entry.refs,phase:String(entry.phase||"").slice(0,30)});
  }
@@ -106,4 +114,4 @@ async function handleDocumentRecap(input,config={},allowAI=false){
  if(allowAI&&configured(config))try{return {status:200,data:await aiDocumentRecap(discussion,config)};}catch{}
  return {status:200,data:fallbackRecap(discussion)};
 }
-module.exports={validate,numbersGrounded,handleDocumentChat,validateDiscussion,fallbackRecap,handleDocumentRecap};
+module.exports={broadSummary,validate,numbersGrounded,handleDocumentChat,validateDiscussion,fallbackRecap,handleDocumentRecap};
