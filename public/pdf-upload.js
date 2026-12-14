@@ -40,11 +40,11 @@
   // Reserve evidence slots for every explicitly requested topic.
   const mustHave=[];
   if(/\b(?:wait|waiting|periods?)\b/.test(query)){
-    const p=pages.find(p=>/\bwaiting periods?\b/i.test(p.text.slice(0,320)));
+    const p=pages.find(p=>/\b5\.\s*waiting periods?\b/i.test(p.text.slice(0,320))) || pages.find(p=>/^waiting periods?\b/i.test(p.text.slice(0,150)));
     if(p)mustHave.push(p);
   }
   if(/\b(?:exclusion|excluded|not covered)\b/.test(query)){
-    const p=pages.find(p=>/\b(?:general exclusions|exclusions and non.payable)\b/i.test(p.text.slice(0,320)));
+    const p=pages.find(p=>/\b7\.\s*general exclusions\b/i.test(p.text.slice(0,320))) || pages.find(p=>/\bgeneral exclusions and non.payable items\b/i.test(p.text.slice(0,320)));
     if(p&&!mustHave.includes(p))mustHave.push(p);
   }
   if(/room|rent|icu|cover/.test(query)){
